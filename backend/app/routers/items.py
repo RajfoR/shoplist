@@ -27,6 +27,8 @@ async def update_item(
         item.name = changes["name"].strip()
     if "quantity" in changes:
         item.quantity = changes["quantity"].strip() if changes["quantity"] else None
+    if changes.get("category") is not None:
+        item.category = changes["category"]
     if "checked" in changes and changes["checked"] is not None:
         item.checked = changes["checked"]
     item.version += 1

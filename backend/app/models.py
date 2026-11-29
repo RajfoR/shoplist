@@ -1,9 +1,10 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.categories import CATEGORIES, DEFAULT_CATEGORY
 from app.db import Base
 
 
@@ -56,6 +57,14 @@ class ListMember(Base):
 
 class Item(Base):
     __tablename__ = "items"
+    # Druga linia obrony obok walidacji Pydantic: baza sama odrzuci nieznaną kategorię,
+    # nawet gdyby ktoś wpisał ją z pominięciem API (skrypt, ręczny SQL).
+    __table_args__ = (
+        CheckConstraint(
+            "category IN (" + ", ".join(f"'{c}'" for c in CATEGORIES) + ")",
+            name="ck_items_category",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     list_id: Mapped[uuid.UUID] = mapped_column(
@@ -63,6 +72,9 @@ class Item(Base):
     )
     name: Mapped[str] = mapped_column(String(120))
     quantity: Mapped[str | None] = mapped_column(String(40))
+    category: Mapped[str] = mapped_column(
+        String(20), default=DEFAULT_CATEGORY, server_default=DEFAULT_CATEGORY
+    )
     checked: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int] = mapped_column(default=1)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

@@ -70,3 +70,28 @@ typy bez łamania starszych buildów APK).
 | 4404 | brak dostępu do listy | wróć do listy list, nie reconnectuj |
 | 4408 | brak wiadomości przez 90 s | reconnect (jak „inne”) |
 | inne | sieć, restart serwera | reconnect z backoffem (1 s, 2 s, 4 s… max 30 s) |
+## Kategorie produktów
+
+Każdy produkt ma pole `category` (zawsze ustawione). Dozwolone wartości:
+
+| `category` | Nazwa w aplikacji |
+|---|---|
+| `owoce_warzywa` | Owoce i warzywa |
+| `pieczywo` | Pieczywo |
+| `nabial` | Nabiał i jajka |
+| `mieso_ryby` | Mięso i ryby |
+| `spizarnia` | Spiżarnia (makarony, kasze, przyprawy, konserwy) |
+| `mrozonki` | Mrożonki |
+| `napoje` | Napoje |
+| `slodycze` | Słodycze i przekąski |
+| `chemia` | Chemia i dom |
+| `inne` | Inne (domyślna) |
+
+- `POST /lists/{id}/items`: `category` opcjonalne, brak → `inne`.
+- `PATCH /items/{id}`: `category` pominięte lub `null` → bez zmian.
+- Nieznana wartość → **422**. Baza ma też własny `CHECK`, więc nie da się jej
+  wpisać z pominięciem API.
+
+Identyfikatory są stałe i techniczne. Polskie nazwy i kolejność (jak alejki w sklepie)
+są w kliencie, w `@shoplist/core`. Starszy klient, który nie zna pola `category`,
+dalej działa: nie wysyła go (serwer wstawia `inne`) i ignoruje je w odpowiedziach.
