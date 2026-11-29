@@ -41,8 +41,9 @@
 	import security_headers
 
 	# CSP tylko dla aplikacji. Storybook ma inline skrypty i własne iframe'y.
+	# img-src z domeną API: stamtąd przychodzą zdjęcia produktów (/photos/…).
 	@app not path /storybook*
-	header @app Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} wss://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	header @app Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://{$API_DOMAIN}; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} wss://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
 	encode zstd gzip
 

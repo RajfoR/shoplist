@@ -53,6 +53,7 @@ Wspólna koperta:
 | `member.joined` | `User` — nowa osoba na liście (dołączyła kodem) |
 | `presence.joined` | `User` — ktoś otworzył listę (pierwsze połączenie tej osoby) |
 | `presence.left` | `User` — ktoś zamknął listę (ostatnie połączenie tej osoby) |
+| `items.cleared` | `{ids: [...]}` — „Wyczyść kupione”: te produkty zostały usunięte |
 
 `member.*` dotyczy członkostwa (zapisane w bazie), `presence.*` tego, kto jest
 teraz online (tylko w pamięci serwera). Osoba z telefonem i laptopem naraz
@@ -127,3 +128,21 @@ Po przekroczeniu: **429** `{"detail": "Za dużo prób…"}` i nagłówek `Retry-
 Za reverse proxy adres IP bierzemy z `X-Forwarded-For` (uvicorn `--proxy-headers`),
 inaczej wszyscy mieliby IP Caddy'ego. Na prezentacji cała sala za NAT-em to jedno IP,
 dlatego wejście gościa ma wyższy limit, a dodawanie produktów liczy się per osoba.
+
+## Zdjęcia produktów
+
+| Endpoint | Co robi |
+|---|---|
+| `PUT /items/{id}/photo` | multipart, pole `file`; zapisuje zdjęcie i rozsyła `item.updated` |
+| `DELETE /items/{id}/photo` | usuwa zdjęcie i rozsyła `item.updated` |
+| `GET /photos/{photo}` | plik JPEG (bez logowania, adres nie do zgadnięcia) |
+
+- `Item.photo`: klucz pliku albo `null`. Adres obrazka: `{API_URL}/photos/{photo}`.
+- Serwer przyjmuje JPEG, PNG, WebP i inne formaty obsługiwane przez Pillow, do 10 MB.
+  Zawsze zapisuje od nowa jako JPEG, dłuższy bok max 1280 px, **bez EXIF** (w tym bez GPS).
+- Nie obrazek → **422**, za duży plik → **413**, limit 20 wysłań na minutę na osobę.
+
+## Wyczyść kupione
+
+`POST /lists/{id}/clear-checked` → `{deleted: [id, ...]}`. Usuwa wszystkie odhaczone
+produkty jednym zapytaniem (razem ze zdjęciami) i rozsyła **jeden** event `items.cleared`.

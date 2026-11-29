@@ -20,6 +20,8 @@ LOGIN_LIMIT = "10/minute"
 REGISTER_LIMIT = "10/minute"
 # Per użytkownik (z tokenu), nie per IP: 30 osób na jednym Wi-Fi nie dzieli limitu.
 ADD_ITEM_LIMIT = "60/minute"
+# Zdjęcia są ciężkie (przetwarzanie obrazu), więc limit niższy niż dla produktów.
+PHOTO_LIMIT = "20/minute"
 
 
 def user_or_ip(request: Request) -> str:

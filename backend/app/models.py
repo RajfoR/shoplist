@@ -81,6 +81,8 @@ class Item(Base):
     category: Mapped[str] = mapped_column(
         String(20), default=DEFAULT_CATEGORY, server_default=DEFAULT_CATEGORY
     )
+    # Klucz (nazwa pliku) zdjęcia w katalogu photos_dir, np. "3f2a…c9.jpg". Bez zdjęcia: NULL.
+    photo: Mapped[str | None] = mapped_column(String(40))
     checked: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int] = mapped_column(default=1)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

@@ -7,6 +7,7 @@ from app.access import get_item_for_member
 from app.auth import current_user
 from app.db import get_session
 from app.models import User
+from app.photos import delete_photo
 from app.realtime import manager
 from app.routers.lists import touch_list
 from app.schemas import ItemOut, ItemUpdate
@@ -46,9 +47,10 @@ async def delete_item(
     session: AsyncSession = Depends(get_session),
 ) -> Response:
     item = await get_item_for_member(session, item_id, user.id)
-    list_id = item.list_id
+    list_id, photo = item.list_id, item.photo
     await session.delete(item)
     await touch_list(session, list_id)
     await session.commit()
+    delete_photo(photo)
     await manager.publish(list_id, "item.deleted", {"id": str(item_id)}, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
