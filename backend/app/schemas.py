@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,14 +17,51 @@ class UserOut(ORM):
     is_guest: bool
 
 
+class MeOut(UserOut):
+    """Dane zalogowanego użytkownika. Login widzi tylko on sam: w `UserOut`
+    (członkowie listy, osoby online) go nie ma, żeby nie ułatwiać zgadywania haseł."""
+
+    username: str | None
+
+
 class GuestIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=40)
+
+
+# Zaczyna się i kończy literą lub cyfrą, w środku może mieć też . _ -
+# (np. "jan.kowalski", "anna_23"). Wielkość liter bez znaczenia (zapis małymi).
+Username = Annotated[
+    str,
+    Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?$"),
+]
+# Minimum 8 znaków (NIST SP 800-63B). Górny limit chroni serwer przed liczeniem
+# Argon2 dla megabajtowych „haseł”.
+Password = Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class RegisterIn(BaseModel):
+    username: Username
+    password: Password
+    display_name: str = Field(min_length=1, max_length=40)
+
+
+class LoginIn(BaseModel):
+    # Bez wzorca i minimów: przy logowaniu każdy błąd ma wyglądać tak samo (401).
+    username: str = Field(min_length=1, max_length=32)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UpgradeIn(BaseModel):
+    """Gość zakłada konto: dostaje login i hasło, zachowuje listy."""
+
+    username: Username
+    password: Password
 
 
 class TokenOut(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105
-    user: UserOut
+    user: MeOut
 
 
 class ItemOut(ORM):

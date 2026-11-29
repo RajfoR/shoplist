@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.categories import CATEGORIES, DEFAULT_CATEGORY
@@ -25,10 +25,16 @@ def updated_col() -> Mapped[datetime]:
 
 class User(Base):
     __tablename__ = "users"
+    # Nazwany jawnie, żeby migracja i create_all (testy) dawały identyczną bazę.
+    __table_args__ = (UniqueConstraint("username", name="uq_users_username"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     display_name: Mapped[str] = mapped_column(String(40))
     is_guest: Mapped[bool] = mapped_column(default=True)
+    # Konto z hasłem: login (zawsze małymi literami, unikalny) i hash Argon2.
+    # U gości oba pola są puste.
+    username: Mapped[str | None] = mapped_column(String(32))
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = created_col()
 
 
