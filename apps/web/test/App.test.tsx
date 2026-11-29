@@ -63,6 +63,29 @@ test("nowy użytkownik podaje imię i widzi swoje listy", async () => {
   expect(await storage.getItem(SESSION_KEY)).toContain("jwt");
 });
 
+test("logowanie hasłem: zły login daje komunikat, dobry prowadzi do list", async () => {
+  const { user } = setup({
+    "POST /auth/login": (body) =>
+      (body as { password: string }).password === "dobre-haslo"
+        ? json(200, { access_token: "jwt", token_type: "bearer", user: { ...ME, is_guest: false, username: "rafal" } })
+        : json(401, { detail: "Nieprawidłowy login lub hasło" }),
+    "GET /lists": () => json(200, myLists),
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Logowanie" }));
+  await user.type(screen.getByLabelText("Login"), "rafal");
+  await user.type(screen.getByLabelText("Hasło"), "zle-haslo");
+  await user.click(screen.getByRole("button", { name: "Zaloguj" }));
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Nieprawidłowy login lub hasło.");
+
+  await user.clear(screen.getByLabelText("Hasło"));
+  await user.type(screen.getByLabelText("Hasło"), "dobre-haslo");
+  await user.click(screen.getByRole("button", { name: "Zaloguj" }));
+  expect(await screen.findByRole("heading", { name: "Twoje listy" })).toBeTruthy();
+  expect(screen.getByText("· @rafal")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Zapisz konto" })).toBeNull();
+});
+
 test("link z QR: logowanie, dołączenie i przekierowanie na listę", async () => {
   const detail = listDetail(groceries());
   window.history.replaceState(null, "", "/join/k3J9xQ2mTq8wZ1aB");

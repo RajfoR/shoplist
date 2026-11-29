@@ -318,6 +318,64 @@ p {
   font-size: 0.875rem;
 }
 
+/* Przełącznik Gość / Logowanie / Nowe konto: jeden wiersz, wybrana opcja „podniesiona”. */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  background: var(--line);
+  border-radius: 12px;
+}
+
+.segmented__option {
+  min-height: 40px;
+  padding: 0 8px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.segmented__option[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.field-hint {
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.guest-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+
+.guest-banner p {
+  flex: 1 1 16rem;
+  font-size: 0.9375rem;
+}
+
+.topbar__login {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 /* ---------- Moje listy ---------- */
 
 .new-list {

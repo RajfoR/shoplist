@@ -16,3 +16,28 @@ export function describeError(error: Error, { rolledBack = true } = {}): string 
   }
   return `Coś poszło nie tak.${suffix}`;
 }
+
+export type AuthAction = "guest" | "login" | "register" | "upgrade";
+
+/** Komunikaty dla logowania, rejestracji i zapisu konta. */
+export function describeAuthError(error: Error, action: AuthAction): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401 && action === "login") return "Nieprawidłowy login lub hasło.";
+    if (error.status === 409) {
+      return action === "upgrade" && isAlreadyAccount(error)
+        ? "To konto ma już login i hasło."
+        : "Ta nazwa użytkownika jest zajęta. Wybierz inną.";
+    }
+    if (error.status === 422) {
+      return action === "guest"
+        ? "Imię jest puste albo za długie."
+        : "Sprawdź dane. Login: 3–32 znaki (litery, cyfry, . _ -), na początku i końcu litera lub cyfra. Hasło: co najmniej 8 znaków.";
+    }
+  }
+  return describeError(error, { rolledBack: false });
+}
+
+function isAlreadyAccount(error: ApiError): boolean {
+  const detail = (error.body as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" && detail.includes("już login");
+}

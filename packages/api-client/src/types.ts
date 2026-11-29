@@ -3,6 +3,8 @@ import type { components } from "./schema";
 
 type S = components["schemas"];
 export type User = S["UserOut"];
+/** Zalogowany użytkownik: jak User, plus własny login (null u gościa). */
+export type Me = S["MeOut"];
 export type Item = S["ItemOut"];
 export type ShoppingList = S["ListOut"];
 export type ListDetail = S["ListDetail"];

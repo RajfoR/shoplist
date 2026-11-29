@@ -65,6 +65,30 @@ function AuthGate({ children }: { children: ReactNode }) {
   return useAuth().status === "authenticated" ? <>{children}</> : null;
 }
 
+test("rejestracja, logowanie hasłem i zapis konta gościa zapisują sesję", async () => {
+  const account = { ...USER, is_guest: false, username: "ja" };
+  const token = (t: string) => () => jsonResponse(200, { access_token: t, token_type: "bearer", user: account });
+  const { storage, fetchMock, wrapper } = setup({
+    "POST /auth/register": token("jwt-reg"),
+    "POST /auth/login": token("jwt-login"),
+    "POST /auth/upgrade": token("jwt-upg"),
+  });
+  const { result } = renderHook(() => useAuth(), { wrapper });
+  await waitFor(() => expect(result.current.status).toBe("anonymous"));
+
+  await act(() => result.current.register(" ja ", "haslo-12345", " Ja "));
+  expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)).toEqual({
+    username: "ja", password: "haslo-12345", display_name: "Ja", // hasło bez trim: spacje w haśle są ważne
+  });
+  expect(result.current.user).toEqual(account);
+
+  await act(() => result.current.login("ja", "haslo-12345"));
+  expect(JSON.parse((await storage.getItem(SESSION_KEY))!).token).toBe("jwt-login");
+
+  await act(() => result.current.upgradeAccount("ja", "haslo-12345"));
+  expect(JSON.parse((await storage.getItem(SESSION_KEY))!).token).toBe("jwt-upg");
+});
+
 test("sesja z pamięci przywraca się bez sieci, a 401 wylogowuje", async () => {
   const { storage, fetchMock, wrapper } = setup(
     { "GET /lists": () => jsonResponse(401, { detail: "Not authenticated" }) },
