@@ -3,6 +3,7 @@
 // cienka nakładka przez useSyncExternalStore.
 import {
   applyEvent,
+  type Category,
   CLOSE_UNAUTHORIZED,
   ListSocket,
   type Item,
@@ -14,6 +15,7 @@ import {
 } from "@shoplist/api-client";
 
 import { ApiError, NetworkError, type Api } from "./api";
+import { guessCategory } from "./categories";
 import { applyPresence, describeEvent, MAX_NOTICES, type Notice } from "./live";
 import {
   optimisticCreate,
@@ -187,7 +189,8 @@ export class ListStore {
 
   // ---- operacje ----
 
-  addItem = (name: string, quantity?: string | null): Promise<boolean> => {
+  /** Bez `category` zgadujemy ją po nazwie („Mleko” → nabiał). */
+  addItem = (name: string, quantity?: string | null, category?: Category): Promise<boolean> => {
     const list = this.state.list;
     const trimmed = name.trim();
     if (!list || !trimmed) return Promise.resolve(false);
@@ -198,6 +201,7 @@ export class ListStore {
       list_id: list.id,
       name: trimmed,
       quantity: quantity?.trim() || null,
+      category: category ?? guessCategory(trimmed),
       checked: false,
       version: UNCONFIRMED_VERSION,
       created_by: this.deps.userId,
@@ -212,6 +216,7 @@ export class ListStore {
           id: item.id,
           name: item.name,
           quantity: item.quantity,
+          category: item.category,
         });
         this.applyServerItem(saved);
         return true;

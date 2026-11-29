@@ -13,6 +13,7 @@ export function item(id: string, overrides: Partial<Item> = {}): Item {
     list_id: LIST_ID,
     name: id,
     quantity: null,
+    category: "inne",
     checked: false,
     version: 1,
     created_by: OTHER,

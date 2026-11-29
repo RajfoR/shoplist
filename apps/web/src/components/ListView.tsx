@@ -1,5 +1,5 @@
-import type { ItemUpdate, ListDetail, User } from "@shoplist/api-client";
-import type { ConnectionStatus, Notice } from "@shoplist/core";
+import type { Category, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
+import { groupByCategory, type ConnectionStatus, type Notice } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
@@ -24,7 +24,7 @@ export interface ListViewProps {
   onDismissNotice?: (id: number) => void;
   error?: string | null;
   onDismissError?: () => void;
-  onAdd: (name: string, quantity: string | null) => void;
+  onAdd: (name: string, quantity: string | null, category: Category) => void;
   onToggle: (id: string) => void;
   onUpdate: (id: string, patch: ItemUpdate) => void;
   onDelete: (id: string) => void;
@@ -43,8 +43,8 @@ export function ListView(props: ListViewProps) {
   const { online = [], notices = [], onDismissNotice = noop } = props;
   const [shareOpen, setShareOpen] = useState(props.initialShareOpen ?? false);
 
-  // Do kupienia na górze, w kolejności dodania. Kupione zjeżdżają niżej.
-  const toBuy = list.items.filter((i) => !i.checked);
+  // Do kupienia na górze, pogrupowane według alejek w sklepie. Kupione zjeżdżają niżej.
+  const toBuy = groupByCategory(list.items.filter((i) => !i.checked));
   const inCart = list.items.filter((i) => i.checked);
   const isOwner = list.owner_id === currentUserId;
   const rowProps = { onToggle: props.onToggle, onUpdate: props.onUpdate, onDelete: props.onDelete };
@@ -75,11 +75,18 @@ export function ListView(props: ListViewProps) {
         ) : (
           <>
             {toBuy.length > 0 ? (
-              <ul className="items">
-                {toBuy.map((item) => (
-                  <ItemRow key={item.id} item={item} {...rowProps} />
-                ))}
-              </ul>
+              toBuy.map(({ category, items }) => (
+                <section key={category.id} aria-label={category.label}>
+                  <h2 className="sheet__section sheet__section--category">
+                    <span aria-hidden>{category.emoji}</span> {category.label}
+                  </h2>
+                  <ul className="items">
+                    {items.map((item) => (
+                      <ItemRow key={item.id} item={item} {...rowProps} />
+                    ))}
+                  </ul>
+                </section>
+              ))
             ) : (
               <p className="sheet__empty">Wszystko kupione.</p>
             )}

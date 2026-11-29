@@ -13,6 +13,7 @@ export function item(name: string, overrides: Partial<Item> = {}): Item {
     list_id: "l-1",
     name,
     quantity: null,
+    category: "inne",
     checked: false,
     version: 1,
     created_by: ME.id,
@@ -37,11 +38,11 @@ export function listDetail(items: Item[], overrides: Partial<ListDetail> = {}): 
 }
 
 export const groceries = (): Item[] => [
-  item("Mleko", { quantity: "2 l" }),
-  item("Chleb żytni"),
-  item("Pomidory", { quantity: "1 kg", created_by: ANIA.id }),
-  item("Masło", { checked: true, version: 2 }),
-  item("Jajka", { quantity: "10 szt.", checked: true, version: 3, created_by: KUBA.id }),
+  item("Mleko", { quantity: "2 l", category: "nabial" }),
+  item("Chleb żytni", { category: "pieczywo" }),
+  item("Pomidory", { quantity: "1 kg", category: "owoce_warzywa", created_by: ANIA.id }),
+  item("Masło", { category: "nabial", checked: true, version: 2 }),
+  item("Jajka", { quantity: "10 szt.", category: "nabial", checked: true, version: 3, created_by: KUBA.id }),
 ];
 
 export const NOW = new Date("2026-11-14T12:00:00Z");

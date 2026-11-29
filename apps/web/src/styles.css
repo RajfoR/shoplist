@@ -734,6 +734,35 @@ p {
   box-shadow: var(--shadow);
 }
 
+/* Kategoria w formularzu dodawania: widać samo emoji, a przezroczysty <select>
+   na wierzchu otwiera systemowy wybierak z pełnymi nazwami. */
+.category-pick {
+  position: relative;
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.category-pick__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.category-pick:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.category-select {
+  margin-top: 8px;
+}
+
 .toast {
   display: flex;
   align-items: center;
