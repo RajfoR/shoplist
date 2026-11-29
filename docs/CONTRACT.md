@@ -95,3 +95,21 @@ Każdy produkt ma pole `category` (zawsze ustawione). Dozwolone wartości:
 Identyfikatory są stałe i techniczne. Polskie nazwy i kolejność (jak alejki w sklepie)
 są w kliencie, w `@shoplist/core`. Starszy klient, który nie zna pola `category`,
 dalej działa: nie wysyła go (serwer wstawia `inne`) i ignoruje je w odpowiedziach.
+
+## Konta i logowanie
+
+Dwa sposoby wejścia, oba kończą się tym samym `TokenOut` (JWT ważny 30 dni):
+
+| Endpoint | Body | Wynik |
+|---|---|---|
+| `POST /auth/guest` | `{display_name}` | 201, gość bez hasła (tryb na prezentację) |
+| `POST /auth/register` | `{username, password, display_name}` | 201 albo **409** (login zajęty) |
+| `POST /auth/login` | `{username, password}` | 200 albo **401** |
+| `POST /auth/upgrade` | `{username, password}` + token gościa | 200: gość dostaje login i hasło, **zachowuje listy**; 409, gdy login zajęty albo konto już ma hasło |
+
+- Login: 3–32 znaki `[A-Za-z0-9_.-]`, wielkość liter bez znaczenia (zapis małymi).
+- Hasło: 8–128 znaków, w bazie tylko hash **Argon2id**.
+- Zły login i złe hasło dają ten sam komunikat 401 i podobny czas odpowiedzi,
+  żeby nie dało się sprawdzić, kto ma konto.
+- `username` widzi tylko jego właściciel (`/me`, `TokenOut.user`). Członkowie listy
+  i osoby online dostają `User` bez loginu.
