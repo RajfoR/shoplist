@@ -1,5 +1,6 @@
 import type { Item } from "@shoplist/api-client";
 import { render, screen, userEvent } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ItemRow } from "../src/components/ItemRow";
 
@@ -19,10 +20,20 @@ function item(overrides: Partial<Item> = {}): Item {
   };
 }
 
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 800 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
 async function setup(overrides: Partial<Item> = {}) {
   const handlers = { onToggle: jest.fn(), onUpdate: jest.fn(), onDelete: jest.fn() };
   const user = userEvent.setup();
-  await render(<ItemRow item={item(overrides)} {...handlers} />);
+  // SafeAreaProvider: arkusz kategorii odsuwa się od dolnej krawędzi ekranu (insets).
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemRow item={item(overrides)} {...handlers} />
+    </SafeAreaProvider>,
+  );
   return { ...handlers, user };
 }
 
@@ -71,4 +82,13 @@ test("Usuń w edytorze usuwa produkt", async () => {
   await user.longPress(screen.getByRole("checkbox", { name: "Mleko, 2 l" }));
   await user.press(screen.getByRole("button", { name: "Usuń" }));
   expect(onDelete).toHaveBeenCalledWith("item-1");
+});
+test("zmiana kategorii w edycji wysyła tylko category", async () => {
+  const { onUpdate, user } = await setup();
+  await user.longPress(screen.getByRole("checkbox"));
+  await user.press(screen.getByRole("button", { name: "Kategoria: Nabiał i jajka" }));
+  await user.press(screen.getByRole("radio", { name: /Napoje/ }));
+  expect(screen.getByRole("button", { name: "Kategoria: Napoje" })).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Zapisz" }));
+  expect(onUpdate).toHaveBeenCalledWith("item-1", { category: "napoje" });
 });

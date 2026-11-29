@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useColors, type Colors } from "../theme";
+import { CategoryPicker } from "./CategoryPicker";
 
 export interface ItemRowProps {
   item: Item;
@@ -97,6 +98,7 @@ interface ItemEditorProps {
 function ItemEditor({ item, colors: c, onSave, onCancel, onDelete }: ItemEditorProps) {
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
+  const [category, setCategory] = useState(item.category);
 
   // Wysyłamy tylko pola, które naprawdę się zmieniły.
   const save = () => {
@@ -105,6 +107,7 @@ function ItemEditor({ item, colors: c, onSave, onCancel, onDelete }: ItemEditorP
     const trimmedQty = quantity.trim();
     if (trimmedName && trimmedName !== item.name) patch.name = trimmedName;
     if (trimmedQty !== (item.quantity ?? "")) patch.quantity = trimmedQty || null;
+    if (category !== item.category) patch.category = category;
     onSave(patch);
   };
 
@@ -133,6 +136,7 @@ function ItemEditor({ item, colors: c, onSave, onCancel, onDelete }: ItemEditorP
           style={[field, styles.fieldQty]}
         />
       </View>
+      <CategoryPicker value={category} onChange={setCategory} />
       <View style={styles.editorActions}>
         <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button">
           <Text style={[styles.action, { color: c.marker }]}>Usuń</Text>
