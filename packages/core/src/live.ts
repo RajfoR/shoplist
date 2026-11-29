@@ -13,6 +13,36 @@ export interface Notice {
 /** Ile toastów trzymamy naraz. 30 osób na sali nie może zalać ekranu. */
 export const MAX_NOTICES = 3;
 
+export interface RosterEntry {
+  user: User;
+  /** true/false, gdy wiemy, kto jest online; null bez połączenia (nie wiadomo). */
+  online: boolean | null;
+}
+
+export interface Roster {
+  /** Najpierw osoby online, potem pozostali członkowie listy. */
+  people: RosterEntry[];
+  /** Czy znamy stan obecności. Gdy jesteśmy połączeni, online jesteśmy co najmniej my. */
+  known: boolean;
+  onlineCount: number;
+}
+
+/**
+ * Członkowie listy połączeni z obecnością, gotowi do wyświetlenia (web i mobilka).
+ * Unia z `online`, bo event o nowym członku może przyjść chwilę po tym,
+ * jak ta osoba już otworzyła listę.
+ */
+export function presenceRoster(members: User[], online: User[]): Roster {
+  const known = online.length > 0;
+  const onlineIds = new Set(online.map((u) => u.id));
+  const everyone = [...members, ...online.filter((u) => !members.some((m) => m.id === u.id))];
+  const entry = (user: User): RosterEntry => ({ user, online: known ? onlineIds.has(user.id) : null });
+  const people = known
+    ? [...everyone.filter((u) => onlineIds.has(u.id)), ...everyone.filter((u) => !onlineIds.has(u.id))]
+    : everyone;
+  return { people: people.map(entry), known, onlineCount: onlineIds.size };
+}
+
 /** Lista osób online po evencie `presence.*`. Inne eventy jej nie zmieniają. */
 export function applyPresence(online: User[], event: ListEvent): User[] {
   if (event.type === "presence.joined") {

@@ -1,4 +1,5 @@
 import type { User } from "@shoplist/api-client";
+import { presenceRoster } from "@shoplist/core";
 
 import { Avatar } from "./Avatar";
 
@@ -14,42 +15,34 @@ export interface MembersProps {
 }
 
 export function Members({ members, currentUserId, online = [], max = 5 }: MembersProps) {
-  const known = online.length > 0;
-  const onlineIds = new Set(online.map((u) => u.id));
-
-  // Osoby online na początek. Unia z `online`, bo event o nowym członku
-  // może przyjść chwilę po tym, jak ta osoba już otworzyła listę.
-  const everyone = [...members, ...online.filter((u) => !members.some((m) => m.id === u.id))];
-  const sorted = known
-    ? [...everyone.filter((u) => onlineIds.has(u.id)), ...everyone.filter((u) => !onlineIds.has(u.id))]
-    : everyone;
-
-  const shown = sorted.slice(0, max);
-  const hidden = sorted.length - shown.length;
+  // Kolejność i stan obecności liczy core (to samo w mobilce).
+  const { people, known, onlineCount } = presenceRoster(members, online);
+  const shown = people.slice(0, max);
+  const hidden = people.length - shown.length;
   const label = (u: User) => (u.id === currentUserId ? `${u.display_name} (ty)` : u.display_name);
-  const onlineNames = sorted.filter((u) => onlineIds.has(u.id)).map(label);
+  const onlineNames = people.filter((p) => p.online).map((p) => label(p.user));
 
   return (
     <div className="members">
       {known && (
         <span className="members__count">
-          Online: {onlineIds.size}
-          {everyone.length > onlineIds.size && ` z ${everyone.length}`}
+          Online: {onlineCount}
+          {people.length > onlineCount && ` z ${people.length}`}
         </span>
       )}
       <div
         className="members__avatars"
         role="img"
         aria-label={
-          known ? `Online: ${onlineNames.join(", ")}` : `Na liście: ${sorted.map(label).join(", ")}`
+          known ? `Online: ${onlineNames.join(", ")}` : `Na liście: ${people.map((p) => label(p.user)).join(", ")}`
         }
       >
-        {shown.map((u) => (
+        {shown.map(({ user, online: isOnline }) => (
           <Avatar
-            key={u.id}
-            user={u}
-            title={label(u)}
-            className={known ? (onlineIds.has(u.id) ? "avatar--online" : "avatar--away") : undefined}
+            key={user.id}
+            user={user}
+            title={label(user)}
+            className={isOnline === null ? undefined : isOnline ? "avatar--online" : "avatar--away"}
           />
         ))}
         {hidden > 0 && <span className="avatar avatar--more">+{hidden}</span>}

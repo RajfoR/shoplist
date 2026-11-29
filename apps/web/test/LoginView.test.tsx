@@ -1,9 +1,8 @@
-import { ApiError } from "@shoplist/core";
+import { ApiError, describeAuthError } from "@shoplist/core";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LoginView, type LoginViewProps } from "../src/components/LoginView";
-import { describeAuthError } from "../src/lib/errors";
 
 function setup(props: Partial<LoginViewProps> = {}) {
   const handlers = { onGuest: jest.fn(), onLogin: jest.fn(), onRegister: jest.fn(), onModeChange: jest.fn() };
