@@ -19,13 +19,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const TylkoJa: Story = { name: "Tylko ja", args: { members: [ME] } };
-export const TrzyOsoby: Story = { name: "Trzy osoby", args: { members: [ME, ANIA, KUBA] } };
+const students = Array.from({ length: 22 }, (_, i) => ({
+  id: `u-${i}`,
+  display_name: `Student ${i + 1}`,
+  is_guest: true,
+}));
 
-/** Demo na zajęciach: cała grupa na jednej liście. */
+export const TylkoJa: Story = { name: "Tylko ja", args: { members: [ME], online: [ME] } };
+
+/** Kuba jest na liście, ale nie ma jej teraz otwartej: wyszarzony, na końcu. */
+export const DwieOsobyOnline: Story = {
+  name: "Dwie osoby online, jedna poza",
+  args: { members: [ME, KUBA, ANIA], online: [ME, ANIA] },
+};
+
+/** Brak połączenia: nie wiemy, kto jest online, więc pokazujemy wszystkich bez kropek. */
+export const BezPolaczenia: Story = {
+  name: "Bez połączenia (nie wiadomo, kto online)",
+  args: { members: [ME, ANIA, KUBA], online: [] },
+};
+
+/** Demo na zajęciach: cała grupa na jednej liście, część ma ją otwartą. */
 export const CalaGrupa: Story = {
   name: "Cała grupa",
-  args: {
-    members: [ME, ANIA, KUBA, ...Array.from({ length: 22 }, (_, i) => ({ id: `u-${i}`, display_name: `Student ${i + 1}`, is_guest: true }))],
-  },
+  args: { members: [ME, ANIA, KUBA, ...students], online: [ME, ANIA, ...students.slice(0, 15)] },
 };

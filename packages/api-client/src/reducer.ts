@@ -30,6 +30,9 @@ export function applyEvent(state: ListDetail, event: ListEvent): ListDetail | nu
     case "member.joined":
       if (state.members.some((m) => m.id === event.data.id)) return state;
       return { ...state, members: [...state.members, event.data] };
+    case "presence.joined":
+    case "presence.left":
+      return state; // obecność to nie dane listy: trzyma ją ListStore (pole `online`)
     default:
       return state; // nieznane eventy ignorujemy (kontrakt, pkt "Eventy")
   }

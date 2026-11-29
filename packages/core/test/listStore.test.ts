@@ -51,7 +51,7 @@ describe("ListStore — synchronizacja", () => {
   test("onReady (reconnect) robi resync", async () => {
     const { store, api, socket } = await started();
     api.getList.mockResolvedValue(listDetail([item("a"), item("b")]));
-    socket.current.onReady();
+    socket.current.onReady([]);
     await flush();
     expect(ids(store)).toEqual(["a", "b"]);
   });
@@ -70,7 +70,7 @@ describe("ListStore — synchronizacja", () => {
     const snapshot = deferred<ReturnType<typeof listDetail>>();
     api.getList.mockReturnValue(snapshot.promise);
 
-    socket.current.onReady();
+    socket.current.onReady([]);
     socket.current.onEvent(event("item.created", item("b")));
     // Snapshot został zrobiony przed utworzeniem "b", więc go nie zawiera.
     snapshot.resolve(listDetail([item("a")]));
@@ -242,5 +242,54 @@ describe("ListStore — edycja i usuwanie", () => {
     api.deleteList.mockRejectedValue(new ApiError(403, null));
     await expect(store.deleteList()).resolves.toBe(false);
     expect(store.getState().status).toBe("ready");
+  });
+});
+
+describe("ListStore — obecność i powiadomienia", () => {
+  const ania = { id: "user-other", display_name: "Ania", is_guest: true };
+  const me = { id: ME, display_name: "Ja", is_guest: true };
+
+  test("ready podaje, kto jest online, a presence.* to aktualizuje", async () => {
+    const { store, socket } = await started();
+    socket.current.onStatus!("open");
+    socket.current.onReady([me]);
+    expect(store.getState().online).toEqual([me]);
+
+    socket.current.onEvent(event("presence.joined", ania));
+    expect(store.getState().online).toEqual([me, ania]);
+
+    socket.current.onEvent(event("presence.left", ania));
+    expect(store.getState().online).toEqual([me]);
+  });
+
+  test("po zerwaniu połączenia lista online jest czyszczona", async () => {
+    const { store, socket } = await started();
+    socket.current.onReady([me, ania]);
+    socket.current.onStatus!("closed");
+    expect(store.getState().online).toEqual([]);
+  });
+
+  test("akcje innych dają powiadomienia, własne nie", async () => {
+    const { store, socket } = await started();
+    socket.current.onEvent(event("member.joined", ania));
+    socket.current.onEvent(event("item.created", item("b", { name: "Chleb" })));
+    socket.current.onEvent(event("item.created", item("c"), ME));
+
+    expect(store.getState().notices.map((n) => n.text)).toEqual([
+      "Ania dołącza do listy",
+      "Ania dodaje „Chleb”",
+    ]);
+  });
+
+  test("najwyżej 3 powiadomienia, najstarsze wypadają; dismissNotice zamyka", async () => {
+    const { store, socket } = await started();
+    for (const name of ["A", "B", "C", "D"]) {
+      socket.current.onEvent(event("item.created", item(name, { name })));
+    }
+    const notices = store.getState().notices;
+    expect(notices.map((n) => n.text)).toEqual(["Ktoś dodaje „B”", "Ktoś dodaje „C”", "Ktoś dodaje „D”"]);
+
+    store.dismissNotice(notices[0]!.id);
+    expect(store.getState().notices).toHaveLength(2);
   });
 });

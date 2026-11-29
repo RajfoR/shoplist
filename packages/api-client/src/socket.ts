@@ -6,13 +6,17 @@ import {
   type ListEvent,
   type ServerMessage,
 } from "./events";
+import type { User } from "./types";
 
 export interface ListSocketOptions {
   baseUrl: string; // np. "wss://api.example.com" albo "ws://localhost:8000"
   listId: string;
   token: string;
-  /** Wołane po każdym (re)connect — tu klient pobiera snapshot GET /lists/{id}. */
-  onReady: () => void;
+  /**
+   * Wołane po każdym (re)connect — tu klient pobiera snapshot GET /lists/{id}.
+   * `online`: kto ma teraz otwartą listę (łącznie z nami).
+   */
+  onReady: (online: User[]) => void;
   onEvent: (event: ListEvent) => void;
   /** Kod 4401/4404: koniec, bez reconnectu. */
   onFatal?: (code: number) => void;
@@ -62,7 +66,7 @@ export class ListSocket {
         this.attempt = 0;
         this.opts.onStatus?.("open");
         this.startPing();
-        this.opts.onReady();
+        this.opts.onReady(data.online ?? []);
       } else if (data.type !== "pong") {
         this.opts.onEvent(data);
       }

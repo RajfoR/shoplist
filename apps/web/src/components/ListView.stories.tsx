@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { ANIA, groceries, listDetail, ME } from "../fixtures";
+import { ANIA, groceries, KUBA, listDetail, ME } from "../fixtures";
 import { ListView } from "./ListView";
 
 const meta = {
@@ -19,6 +19,7 @@ const meta = {
     onRename: fn(),
     onDeleteList: fn(),
     onDismissError: fn(),
+    onDismissNotice: fn(),
   },
 } satisfies Meta<typeof ListView>;
 
@@ -41,5 +42,17 @@ export const BladZRollbackiem: Story = {
 
 /** Członek, który nie jest właścicielem, nie widzi „Usuń listę”. */
 export const JakoGosc: Story = { name: "Jako gość (nie właściciel)", args: { currentUserId: ANIA.id } };
+
+/** Na żywo z innymi: kto ma listę otwartą i co właśnie zrobił. */
+export const ZInnymiOnline: Story = {
+  name: "Z innymi online",
+  args: {
+    online: [ME, ANIA],
+    notices: [
+      { id: 1, actor: ANIA, text: "Ania dodaje „Pomidory”" },
+      { id: 2, actor: KUBA, text: "Kuba Nowak odhacza „Jajka”" },
+    ],
+  },
+};
 
 export const Zaproszenie: Story = { name: "Zaproszenie z kodem QR", args: { initialShareOpen: true } };

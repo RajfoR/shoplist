@@ -9,3 +9,5 @@ __pycache__/
 .venv/
 storybook-static/
 *.apk
+*.egg-info/
+*:Zone.Identifier

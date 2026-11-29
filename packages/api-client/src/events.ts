@@ -15,10 +15,14 @@ export type ListEvent =
   | Envelope<"item.deleted", { id: string }>
   | Envelope<"list.updated", ShoppingList>
   | Envelope<"list.deleted", { id: string }>
-  | Envelope<"member.joined", User>;
+  | Envelope<"member.joined", User>
+  // Obecność: kto ma teraz otwartą listę (tylko w pamięci serwera, nie w bazie).
+  | Envelope<"presence.joined", User>
+  | Envelope<"presence.left", User>;
 
 export type ServerMessage =
-  | { type: "ready"; list_id: string; user_id: string }
+  // `online` opcjonalne: starszy serwer go nie wysyła, wtedy traktujemy jak pustą listę.
+  | { type: "ready"; list_id: string; user_id: string; online?: User[] }
   | { type: "pong" }
   | ListEvent;
 
