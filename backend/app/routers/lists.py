@@ -2,7 +2,7 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,9 +10,11 @@ from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
 from app.db import get_session
 from app.models import Item, ListMember, ShoppingList, User, utcnow
+from app.photos import delete_photo
 from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.schemas import (
+    ClearedOut,
     ItemCreate,
     ItemOut,
     JoinIn,
@@ -133,8 +135,12 @@ async def delete_list(
     shopping_list = await get_list_for_member(session, list_id, user.id)
     if shopping_list.owner_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can delete the list")
+    # Produkty usuwa baza (ON DELETE CASCADE), ale pliki zdjęć musimy usunąć sami.
+    photos = (await session.scalars(select(Item.photo).where(Item.list_id == list_id))).all()
     await session.delete(shopping_list)
     await session.commit()
+    for photo in photos:
+        delete_photo(photo)
     await manager.publish(list_id, "list.deleted", {"id": str(list_id)}, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -170,3 +176,34 @@ async def add_item(
     out = ItemOut.model_validate(item)
     await manager.publish(list_id, "item.created", out, user.id)
     return out
+
+
+@router.post("/lists/{list_id}/clear-checked", response_model=ClearedOut)
+async def clear_checked(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ClearedOut:
+    """„Wyczyść kupione”: usuwa wszystkie odhaczone produkty jednym zapytaniem."""
+    await get_list_for_member(session, list_id, user.id)
+    # DELETE … RETURNING: baza usuwa i od razu zwraca, co usunęła (jedno zapytanie, atomowo).
+    # Produkt odhaczony w tej samej chwili przez kogoś innego albo zostanie usunięty w całości,
+    # albo wcale; nie ma stanu „w połowie”.
+    deleted = (
+        await session.execute(
+            delete(Item)
+            .where(Item.list_id == list_id, Item.checked.is_(True))
+            .returning(Item.id, Item.photo)
+        )
+    ).all()
+    if deleted:
+        await touch_list(session, list_id)
+    await session.commit()
+    for row in deleted:
+        delete_photo(row.photo)
+
+    ids = [row.id for row in deleted]
+    if ids:
+        # Jeden event zamiast N razy item.deleted: jedna zmiana u innych i jeden toast.
+        await manager.publish(list_id, "items.cleared", {"ids": [str(i) for i in ids]}, user.id)
+    return ClearedOut(deleted=ids)

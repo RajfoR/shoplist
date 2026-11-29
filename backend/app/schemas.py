@@ -70,6 +70,8 @@ class ItemOut(ORM):
     name: str
     quantity: str | None
     category: Category
+    # Klucz zdjęcia; adres to {API}/photos/{photo}. null = brak zdjęcia.
+    photo: str | None
     checked: bool
     version: int
     created_by: uuid.UUID | None
@@ -119,3 +121,9 @@ class ListUpdate(BaseModel):
 
 class JoinIn(BaseModel):
     share_token: str = Field(min_length=1, max_length=64)
+
+
+class ClearedOut(BaseModel):
+    """Wynik „Wyczyść kupione”: id usuniętych produktów."""
+
+    deleted: list[uuid.UUID]

@@ -46,6 +46,9 @@ services:
     networks: [edge, internal]
     read_only: true
     tmpfs: [/tmp]
+    # System plików kontenera jest tylko do odczytu, więc zdjęcia lądują na wolumenie.
+    volumes:
+      - photos:/app/data/photos
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
@@ -96,5 +99,6 @@ networks:
 
 volumes:
   pgdata:
+  photos:
   caddy_data:
   caddy_config:

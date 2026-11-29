@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     # Wyłączenie (RATE_LIMIT_ENABLED=false) tylko do testu obciążeniowego z jednej maszyny.
     rate_limit_enabled: bool = True
+    # Katalog na zdjęcia produktów. W kontenerze to wolumen Dockera (patrz compose).
+    photos_dir: str = "data/photos"
 
 
 settings = Settings()
