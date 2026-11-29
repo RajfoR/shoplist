@@ -1,8 +1,7 @@
-import { useAuth } from "@shoplist/core";
+import { describeAuthError, useAuth, type AuthAction } from "@shoplist/core";
 import { useState } from "react";
 
 import { LoginView } from "../components/LoginView";
-import { describeAuthError, type AuthAction } from "../lib/errors";
 
 export function LoginScreen({ joining }: { joining?: boolean }) {
   const { loginAsGuest, login, register } = useAuth();

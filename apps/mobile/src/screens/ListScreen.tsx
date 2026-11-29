@@ -25,6 +25,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CategoryPicker } from "../components/CategoryPicker";
 import { InviteSheet } from "../components/InviteSheet";
+import { LiveToasts } from "../components/LiveToasts";
+import { Members } from "../components/Members";
 import { ItemRow } from "../components/ItemRow";
 import { ProductScanner } from "../components/ProductScanner";
 import { joinUrl } from "../config";
@@ -45,7 +47,7 @@ export function ListScreen({ route, navigation }: Props) {
 
   // Cała logika: snapshot, WebSocket, optimistic update, rollback.
   const {
-    list, status, connection, error, clearError, resync,
+    list, status, connection, error, clearError, resync, online, notices, dismissNotice,
     addItem, toggleItem, updateItem, deleteItem, deleteList,
   } = useList(listId);
 
@@ -144,9 +146,7 @@ export function ListScreen({ route, navigation }: Props) {
         ListHeaderComponent={
           <View style={styles.meta}>
             <LiveBadge status={connection} colors={c} />
-            <Text style={[styles.metaText, { color: c.muted }]}>
-              {list.members.length === 1 ? "Tylko ty" : `Osoby na liście: ${list.members.length}`}
-            </Text>
+            <Members members={list.members} online={online} currentUserId={user.id} />
           </View>
         }
         renderSectionHeader={({ section }) =>
@@ -201,6 +201,9 @@ export function ListScreen({ route, navigation }: Props) {
           onScan={() => setScannerOpen(true)}
         />
       </View>
+
+      {/* Na końcu, żeby rysowały się nad listą. */}
+      <LiveToasts notices={notices} onDismiss={dismissNotice} />
 
       <InviteSheet
         visible={inviteOpen}

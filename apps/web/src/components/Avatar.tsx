@@ -1,6 +1,5 @@
 import type { User } from "@shoplist/api-client";
-
-import { initials, personColor } from "../lib/people";
+import { initials, personColor } from "@shoplist/core";
 
 export interface AvatarProps {
   user: User;

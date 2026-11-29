@@ -1,3 +1,4 @@
+// Wspólne dla weba i mobilki: Ania ma ten sam kolor kółka na każdym urządzeniu.
 // Kolor osoby liczony z jej id: stały między sesjami i urządzeniami.
 const PALETTE = ["#2f7fc1", "#2e8b57", "#b4559e", "#c27a12", "#6a5acd", "#0f8f8a", "#c2410c"];
 

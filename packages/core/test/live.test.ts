@@ -1,4 +1,4 @@
-import { applyPresence, describeEvent } from "../src/live";
+import { applyPresence, describeEvent, presenceRoster } from "../src/live";
 import { event, item, listDetail, ME, OTHER } from "./fixtures";
 
 const me = { id: ME, display_name: "Ja", is_guest: true };
@@ -66,5 +66,30 @@ describe("describeEvent", () => {
   test("nieznana osoba to „Ktoś”", () => {
     const notice = describeEvent(event("item.created", item("b", { name: "Kawa" }), "obcy"), listDetail(), ME);
     expect(notice?.text).toBe("Ktoś dodaje „Kawa”");
+  });
+});
+
+describe("presenceRoster", () => {
+  const kuba = { id: "user-kuba", display_name: "Kuba", is_guest: true };
+
+  test("online najpierw, pozostali członkowie za nimi", () => {
+    const roster = presenceRoster([me, kuba, ania], [me, ania]);
+    expect(roster.known).toBe(true);
+    expect(roster.onlineCount).toBe(2);
+    expect(roster.people.map((p) => [p.user.display_name, p.online])).toEqual([
+      ["Ja", true],
+      ["Ania", true],
+      ["Kuba", false],
+    ]);
+  });
+
+  test("bez połączenia (online puste) stan nieznany: online = null", () => {
+    const roster = presenceRoster([me, ania], []);
+    expect(roster.known).toBe(false);
+    expect(roster.people.every((p) => p.online === null)).toBe(true);
+  });
+
+  test("osoba online, której jeszcze nie ma w members, też się pokazuje", () => {
+    expect(presenceRoster([me], [me, ania]).people.map((p) => p.user.id)).toEqual([ME, OTHER]);
   });
 });

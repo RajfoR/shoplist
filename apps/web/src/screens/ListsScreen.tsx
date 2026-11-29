@@ -1,9 +1,9 @@
-import { useAuth, useLists } from "@shoplist/core";
+import { describeAuthError, useAuth, useLists } from "@shoplist/core";
 import { useState } from "react";
 
 import { AccountSheet } from "../components/AccountSheet";
 import { ListsView } from "../components/ListsView";
-import { describeAuthError, describeError } from "../lib/errors";
+import { describeError } from "../lib/errors";
 import { navigate, paths } from "../lib/router";
 
 export function ListsScreen() {
