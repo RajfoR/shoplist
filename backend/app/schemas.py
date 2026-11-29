@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.categories import DEFAULT_CATEGORY, Category
+
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -30,6 +32,7 @@ class ItemOut(ORM):
     list_id: uuid.UUID
     name: str
     quantity: str | None
+    category: Category
     checked: bool
     version: int
     created_by: uuid.UUID | None
@@ -43,6 +46,7 @@ class ItemCreate(BaseModel):
     id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     quantity: str | None = Field(default=None, max_length=40)
+    category: Category = DEFAULT_CATEGORY
 
 
 class ItemUpdate(BaseModel):
@@ -50,6 +54,7 @@ class ItemUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
     quantity: str | None = Field(default=None, max_length=40)
+    category: Category | None = None
     checked: bool | None = None
 
 

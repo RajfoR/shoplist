@@ -147,7 +147,13 @@ async def add_item(
 ) -> ItemOut:
     await get_list_for_member(session, list_id, user.id)
     quantity = body.quantity.strip() if body.quantity else None
-    item = Item(list_id=list_id, name=body.name.strip(), quantity=quantity, created_by=user.id)
+    item = Item(
+        list_id=list_id,
+        name=body.name.strip(),
+        quantity=quantity,
+        category=body.category,
+        created_by=user.id,
+    )
     if body.id is not None:
         item.id = body.id
     session.add(item)

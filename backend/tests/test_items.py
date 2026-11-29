@@ -72,3 +72,43 @@ def test_client_generated_id(client, alice, bob, shared_list):
     assert res.status_code == 409
     detail = client.get(f"/lists/{list_id}", headers=h(alice)).json()
     assert [i["id"] for i in detail["items"]] == [item_id]
+
+
+def test_category_defaults_to_inne(client, alice, shared_list):
+    list_id = shared_list["id"]
+    item = client.post(f"/lists/{list_id}/items", json={"name": "Coś"}, headers=h(alice)).json()
+    assert item["category"] == "inne"
+
+
+def test_category_on_create_and_update(client, alice, bob, shared_list):
+    list_id = shared_list["id"]
+    res = client.post(
+        f"/lists/{list_id}/items",
+        json={"name": "Mleko", "quantity": "1 l", "category": "nabial"},
+        headers=h(alice),
+    )
+    assert res.status_code == 201
+    item = res.json()
+    assert item["category"] == "nabial"
+
+    res = client.patch(f"/items/{item['id']}", json={"category": "napoje"}, headers=h(bob))
+    updated = res.json()
+    assert updated["category"] == "napoje"
+    assert updated["version"] == 2
+    assert updated["quantity"] == "1 l"  # reszta bez zmian
+
+    # Kategoria idzie też w snapshocie listy.
+    detail = client.get(f"/lists/{list_id}", headers=h(alice)).json()
+    assert detail["items"][0]["category"] == "napoje"
+
+
+def test_unknown_category_is_rejected(client, alice, shared_list):
+    list_id = shared_list["id"]
+    res = client.post(
+        f"/lists/{list_id}/items", json={"name": "x", "category": "elektronika"}, headers=h(alice)
+    )
+    assert res.status_code == 422
+
+    item = client.post(f"/lists/{list_id}/items", json={"name": "x"}, headers=h(alice)).json()
+    res = client.patch(f"/items/{item['id']}", json={"category": "<script>"}, headers=h(alice))
+    assert res.status_code == 422
