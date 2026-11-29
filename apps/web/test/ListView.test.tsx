@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ListView, type ListViewProps } from "../src/components/ListView";
-import { ANIA, groceries, listDetail, ME } from "../src/fixtures";
+import { ANIA, groceries, KUBA, listDetail, ME } from "../src/fixtures";
 
 function setup(overrides: Partial<ListViewProps> = {}) {
   const props: ListViewProps = {
@@ -71,4 +71,15 @@ test("arkusz zaproszenia pokazuje link i kod QR", async () => {
   expect(await within(dialog).findByRole("img", { name: /Kod QR/ })).toBeTruthy();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("pokazuje, kto jest online, i powiadomienia o akcjach innych", async () => {
+  const { props, user } = setup({
+    online: [ME, ANIA],
+    notices: [{ id: 1, actor: KUBA, text: "Kuba Nowak odhacza „Jajka”" }],
+    onDismissNotice: jest.fn(),
+  });
+  expect(screen.getByText("Online: 2 z 3")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /odhacza „Jajka”/ }));
+  expect(props.onDismissNotice).toHaveBeenCalledWith(1);
 });

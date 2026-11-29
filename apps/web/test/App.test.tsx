@@ -31,7 +31,7 @@ function setup(routes: Record<string, (body: unknown) => Response>, session?: ob
     createSocket: (opts: ListSocketOptions) => ({
       start: () => {
         opts.onStatus?.("open");
-        opts.onReady();
+        opts.onReady([]);
       },
       stop: () => undefined,
     }),

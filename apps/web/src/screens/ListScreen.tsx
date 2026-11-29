@@ -53,6 +53,9 @@ export function ListScreen({ listId }: { listId: string }) {
       list={list.list}
       currentUserId={user.id}
       connection={list.connection}
+      online={list.online}
+      notices={list.notices}
+      onDismissNotice={list.dismissNotice}
       shareUrl={shareUrl}
       error={error ? describeError(error) : null}
       onDismissError={clearError}

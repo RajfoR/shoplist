@@ -1,5 +1,5 @@
-import type { ItemUpdate, ListDetail } from "@shoplist/api-client";
-import type { ConnectionStatus } from "@shoplist/core";
+import type { ItemUpdate, ListDetail, User } from "@shoplist/api-client";
+import type { ConnectionStatus, Notice } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
@@ -7,6 +7,7 @@ import { AddItemForm } from "./AddItemForm";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { BackIcon, ShareIcon } from "./Icons";
 import { ItemRow } from "./ItemRow";
+import { LiveToasts } from "./LiveToasts";
 import { Members } from "./Members";
 import { ShareSheet } from "./ShareSheet";
 import { Toast } from "./Toast";
@@ -16,6 +17,11 @@ export interface ListViewProps {
   currentUserId: string;
   connection: ConnectionStatus;
   shareUrl: string;
+  /** Kto ma teraz otwartą listę. */
+  online?: User[];
+  /** Co zrobili inni (toasty na górze ekranu). */
+  notices?: Notice[];
+  onDismissNotice?: (id: number) => void;
   error?: string | null;
   onDismissError?: () => void;
   onAdd: (name: string, quantity: string | null) => void;
@@ -28,8 +34,13 @@ export interface ListViewProps {
   initialShareOpen?: boolean;
 }
 
+// Stała funkcja zamiast `() => {}` w destrukturyzacji: nowa funkcja przy każdym
+// renderze restartowałaby timery toastów (są w zależnościach useEffect).
+const noop = () => {};
+
 export function ListView(props: ListViewProps) {
   const { list, currentUserId, connection, shareUrl, error, onDismissError } = props;
+  const { online = [], notices = [], onDismissNotice = noop } = props;
   const [shareOpen, setShareOpen] = useState(props.initialShareOpen ?? false);
 
   // Do kupienia na górze, w kolejności dodania. Kupione zjeżdżają niżej.
@@ -55,7 +66,7 @@ export function ListView(props: ListViewProps) {
 
       <div className="list-meta">
         <ConnectionBadge status={connection} />
-        <Members members={list.members} currentUserId={currentUserId} />
+        <Members members={list.members} currentUserId={currentUserId} online={online} />
       </div>
 
       <section className="sheet" aria-label="Produkty">
@@ -102,6 +113,8 @@ export function ListView(props: ListViewProps) {
         {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
         <AddItemForm onAdd={props.onAdd} />
       </div>
+
+      <LiveToasts notices={notices} onDismiss={onDismissNotice} />
 
       {shareOpen && <ShareSheet listName={list.name} url={shareUrl} onClose={() => setShareOpen(false)} />}
     </main>

@@ -10,9 +10,11 @@ import {
   type ListDetail,
   type ListEvent,
   type ListSocketOptions,
+  type User,
 } from "@shoplist/api-client";
 
 import { ApiError, NetworkError, type Api } from "./api";
+import { applyPresence, describeEvent, MAX_NOTICES, type Notice } from "./live";
 import {
   optimisticCreate,
   optimisticDelete,
@@ -34,6 +36,10 @@ export interface ListState {
   connection: ConnectionStatus;
   /** Ostatni błąd operacji (do toasta). Czyść przez `clearError()`. */
   error: Error | null;
+  /** Kto ma teraz otwartą listę (łącznie z nami). Pusta, gdy nie ma połączenia. */
+  online: User[];
+  /** Co zrobili inni, najnowsze na końcu (do toastów). Zamykaj przez `dismissNotice()`. */
+  notices: Notice[];
 }
 
 export interface SocketLike {
@@ -57,7 +63,14 @@ export interface ListStoreDeps {
 const defaultSocketFactory: SocketFactory = (opts) => new ListSocket(opts);
 
 export class ListStore {
-  private state: ListState = { list: null, status: "loading", connection: "connecting", error: null };
+  private state: ListState = {
+    list: null,
+    status: "loading",
+    connection: "connecting",
+    error: null,
+    online: [],
+    notices: [],
+  };
   private readonly listeners = new Set<() => void>();
   private socket: SocketLike | null = null;
   private stopped = true;
@@ -71,6 +84,8 @@ export class ListStore {
 
   /** Operacje na tym samym produkcie idą po kolei (np. dodaj i od razu odhacz). */
   private readonly chains = new Map<string, Promise<unknown>>();
+
+  private noticeSeq = 0;
 
   constructor(private readonly deps: ListStoreDeps) {}
 
@@ -95,10 +110,14 @@ export class ListStore {
       baseUrl: this.deps.wsUrl,
       listId: this.deps.listId,
       token: this.deps.token,
-      onReady: () => void this.resync(),
+      onReady: (online) => {
+        this.set({ online });
+        void this.resync();
+      },
       onEvent: (event) => this.handleEvent(event),
       onFatal: (code) => this.handleFatal(code),
-      onStatus: (connection) => this.set({ connection }),
+      // Bez połączenia nie wiemy, kto jest online: czyścimy, `ready` poda aktualny stan.
+      onStatus: (connection) => this.set(connection === "open" ? { connection } : { connection, online: [] }),
     });
     this.socket.start();
     // Nie czekamy na WS: jeśli socket nie wstanie, lista i tak się załaduje.
@@ -142,7 +161,20 @@ export class ListStore {
     if (this.snapshotsInFlight > 0) this.buffered.push(event);
     if (event.type === "item.deleted") this.tombstones.add(event.data.id);
     if (this.isTombstoned(event)) return;
+    this.announce(event); // przed applyEvent: potrzebny stan sprzed zmiany
+    const online = applyPresence(this.state.online, event);
+    if (online !== this.state.online) this.set({ online });
     this.updateList((list) => applyEvent(list, event));
+  }
+
+  private announce(event: ListEvent): void {
+    const list = this.state.list;
+    if (!list) return;
+    const notice = describeEvent(event, list, this.deps.userId);
+    if (!notice) return;
+    this.noticeSeq += 1;
+    const notices = [...this.state.notices, { ...notice, id: this.noticeSeq }];
+    this.set({ notices: notices.slice(-MAX_NOTICES) }); // najstarsze wypadają
   }
 
   private handleFatal(code: number): void {
@@ -270,6 +302,12 @@ export class ListStore {
 
   clearError = (): void => {
     if (this.state.error) this.set({ error: null });
+  };
+
+  dismissNotice = (id: number): void => {
+    if (this.state.notices.some((n) => n.id === id)) {
+      this.set({ notices: this.state.notices.filter((n) => n.id !== id) });
+    }
   };
 
   // ---- pomocnicze ----

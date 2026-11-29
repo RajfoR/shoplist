@@ -1,0 +1,70 @@
+import { applyPresence, describeEvent } from "../src/live";
+import { event, item, listDetail, ME, OTHER } from "./fixtures";
+
+const me = { id: ME, display_name: "Ja", is_guest: true };
+const ania = { id: OTHER, display_name: "Ania", is_guest: true };
+
+/** Lista, na której Ania jest członkiem: wtedy znamy jej imię po actor_id. */
+function listWithAnia(items = [item("a", { name: "Mleko" })]) {
+  return { ...listDetail(items), members: [me, ania] };
+}
+
+describe("applyPresence", () => {
+  test("presence.joined dopisuje osobę, ale bez duplikatów", () => {
+    const once = applyPresence([me], event("presence.joined", ania));
+    expect(once).toEqual([me, ania]);
+    expect(applyPresence(once, event("presence.joined", ania))).toBe(once);
+  });
+
+  test("presence.left usuwa osobę", () => {
+    expect(applyPresence([me, ania], event("presence.left", ania))).toEqual([me]);
+  });
+
+  test("inne eventy nie zmieniają listy online (ta sama referencja)", () => {
+    const online = [me];
+    expect(applyPresence(online, event("item.created", item("b")))).toBe(online);
+  });
+});
+
+describe("describeEvent", () => {
+  test("nowa osoba na liście", () => {
+    const notice = describeEvent(event("member.joined", ania), listDetail(), ME);
+    expect(notice).toEqual({ actor: ania, text: "Ania dołącza do listy" });
+  });
+
+  test("ktoś dodaje produkt", () => {
+    const notice = describeEvent(event("item.created", item("b", { name: "Chleb" })), listWithAnia(), ME);
+    expect(notice?.text).toBe("Ania dodaje „Chleb”");
+    expect(notice?.actor).toEqual(ania);
+  });
+
+  test("odhaczenie tak, odznaczenie i zmiana ilości nie", () => {
+    const list = listWithAnia();
+    const checked = event("item.updated", item("a", { name: "Mleko", checked: true, version: 2 }));
+    expect(describeEvent(checked, list, ME)?.text).toBe("Ania odhacza „Mleko”");
+
+    const qty = event("item.updated", item("a", { name: "Mleko", quantity: "2 l", version: 2 }));
+    expect(describeEvent(qty, list, ME)).toBeNull();
+  });
+
+  test("usunięcie bierze nazwę ze stanu sprzed eventu", () => {
+    expect(describeEvent(event("item.deleted", { id: "a" }), listWithAnia(), ME)?.text).toBe(
+      "Ania usuwa „Mleko”",
+    );
+  });
+
+  test("zmiana nazwy listy", () => {
+    const renamed = event("list.updated", { ...listDetail(), name: "Lidl" });
+    expect(describeEvent(renamed, listWithAnia(), ME)?.text).toBe("Ania zmienia nazwę listy na „Lidl”");
+  });
+
+  test("własne akcje i obecność nie dają toastów", () => {
+    expect(describeEvent(event("item.created", item("b"), ME), listWithAnia(), ME)).toBeNull();
+    expect(describeEvent(event("presence.joined", ania), listWithAnia(), ME)).toBeNull();
+  });
+
+  test("nieznana osoba to „Ktoś”", () => {
+    const notice = describeEvent(event("item.created", item("b", { name: "Kawa" }), "obcy"), listDetail(), ME);
+    expect(notice?.text).toBe("Ktoś dodaje „Kawa”");
+  });
+});
