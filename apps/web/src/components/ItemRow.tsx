@@ -1,6 +1,7 @@
 import type { Item, ItemUpdate } from "@shoplist/api-client";
 import { useId, useState, type FormEvent } from "react";
 
+import { CategorySelect } from "./CategorySelect";
 import { PencilIcon } from "./Icons";
 
 export interface ItemRowProps {
@@ -69,6 +70,7 @@ interface ItemEditorProps {
 function ItemEditor({ item, onSave, onCancel, onDelete }: ItemEditorProps) {
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
+  const [category, setCategory] = useState(item.category);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -77,7 +79,8 @@ function ItemEditor({ item, onSave, onCancel, onDelete }: ItemEditorProps) {
     const trimmedQty = quantity.trim();
     if (trimmedName && trimmedName !== item.name) patch.name = trimmedName;
     if (trimmedQty !== (item.quantity ?? "")) patch.quantity = trimmedQty || null;
-    onSave(patch);
+    if (category !== item.category) patch.category = category;
+    onSave(patch); // tylko zmienione pola: mniej konfliktów przy jednoczesnej edycji
   };
 
   return (
@@ -101,6 +104,7 @@ function ItemEditor({ item, onSave, onCancel, onDelete }: ItemEditorProps) {
           placeholder="ile?"
         />
       </div>
+      <CategorySelect value={category} onChange={setCategory} />
       <div className="item-editor__actions">
         <button type="button" className="text-button text-button--danger" onClick={onDelete}>
           Usuń

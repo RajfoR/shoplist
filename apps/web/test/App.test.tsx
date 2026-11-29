@@ -92,7 +92,7 @@ test("dodanie produktu pojawia się od razu (optimistic) z id z generateId", asy
       [`GET /lists/${detail.id}`]: () => json(200, detail),
       [`POST /lists/${detail.id}/items`]: (body) => {
         posted = body;
-        return json(201, item("Kawa", { id: "new-id", list_id: detail.id }));
+        return json(201, item("Kawa", { id: "new-id", list_id: detail.id, category: "spizarnia" }));
       },
     },
     SESSION,
@@ -100,7 +100,7 @@ test("dodanie produktu pojawia się od razu (optimistic) z id z generateId", asy
 
   await user.type(await screen.findByRole("textbox", { name: "Co kupić?" }), "Kawa{Enter}");
   expect(await screen.findByText("Kawa")).toBeTruthy();
-  expect(posted).toEqual({ id: "new-id", name: "Kawa", quantity: null });
+  expect(posted).toEqual({ id: "new-id", name: "Kawa", quantity: null, category: "spizarnia" });
 });
 
 test("lista bez dostępu pokazuje komunikat zamiast pustego ekranu", async () => {

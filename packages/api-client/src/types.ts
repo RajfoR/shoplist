@@ -9,3 +9,5 @@ export type ListDetail = S["ListDetail"];
 export type TokenOut = S["TokenOut"];
 export type ItemCreate = S["ItemCreate"];
 export type ItemUpdate = S["ItemUpdate"];
+/** Identyfikator kategorii produktu, np. "nabial". Lista i polskie nazwy: @shoplist/core. */
+export type Category = Item["category"];

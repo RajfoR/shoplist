@@ -39,6 +39,14 @@ test("wyczyszczenie ilości wysyła quantity: null", async () => {
   expect(onUpdate).toHaveBeenCalledWith(it.id, { quantity: null });
 });
 
+test("zmiana kategorii w edycji", async () => {
+  const { it, onUpdate, user } = setup();
+  await user.click(screen.getByRole("button", { name: "Edytuj: Mleko" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: /^Kategoria/ }), "napoje");
+  await user.click(screen.getByRole("button", { name: "Zapisz" }));
+  expect(onUpdate).toHaveBeenCalledWith(it.id, { category: "napoje" });
+});
+
 test("zapis bez zmian nie wysyła żądania", async () => {
   const { onUpdate, user } = setup();
   await user.click(screen.getByRole("button", { name: "Edytuj: Mleko" }));

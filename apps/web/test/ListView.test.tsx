@@ -23,12 +23,19 @@ function setup(overrides: Partial<ListViewProps> = {}) {
   return { props, user: userEvent.setup() };
 }
 
-test("kupione produkty są w osobnej sekcji pod listą do kupienia", () => {
+test("do kupienia pogrupowane według alejek, kupione w osobnej sekcji", () => {
   setup();
-  const [toBuy, inCart] = screen.getAllByRole("list");
-  expect(within(toBuy!).getAllByRole("checkbox")).toHaveLength(3);
-  expect(within(inCart!).getAllByRole("checkbox")).toHaveLength(2);
-  expect(screen.getByRole("heading", { name: "W koszyku: 2" })).toBeTruthy();
+  // Kolejność jak w sklepie: warzywa, pieczywo, nabiał. Potem koszyk.
+  expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+    "🥕 Owoce i warzywa",
+    "🍞 Pieczywo",
+    "🥛 Nabiał i jajka",
+    "W koszyku: 2",
+  ]);
+  const dairy = screen.getByRole("region", { name: "Nabiał i jajka" });
+  expect(within(dairy).getByText("Mleko")).toBeTruthy();
+  const lists = screen.getAllByRole("list");
+  expect(within(lists.at(-1)!).getAllByRole("checkbox")).toHaveLength(2);
 });
 
 test("właściciel może usunąć listę po potwierdzeniu", async () => {

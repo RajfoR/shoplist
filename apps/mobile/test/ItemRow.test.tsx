@@ -9,6 +9,7 @@ function item(overrides: Partial<Item> = {}): Item {
     list_id: "list-1",
     name: "Mleko",
     quantity: "2 l",
+    category: "nabial",
     checked: false,
     version: 1,
     created_by: "user-1",

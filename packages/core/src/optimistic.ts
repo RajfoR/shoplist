@@ -31,6 +31,7 @@ export function optimisticUpdate(list: ListDetail, itemId: string, patch: ItemUp
       ...item,
       ...(patch.name != null && { name: patch.name }),
       ...(patch.quantity !== undefined && { quantity: patch.quantity }),
+      ...(patch.category != null && { category: patch.category }),
       ...(patch.checked != null && { checked: patch.checked }),
     };
   });

@@ -59,7 +59,7 @@ export function ListScreen({ listId }: { listId: string }) {
       shareUrl={shareUrl}
       error={error ? describeError(error) : null}
       onDismissError={clearError}
-      onAdd={(name, quantity) => void list.addItem(name, quantity)}
+      onAdd={(name, quantity, category) => void list.addItem(name, quantity, category)}
       onToggle={(id) => void list.toggleItem(id)}
       onUpdate={(id, patch) => void list.updateItem(id, patch)}
       onDelete={(id) => void list.deleteItem(id)}

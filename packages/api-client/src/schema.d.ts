@@ -166,6 +166,12 @@ export interface components {
             name: string;
             /** Quantity */
             quantity?: string | null;
+            /**
+             * Category
+             * @default inne
+             * @enum {string}
+             */
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
         };
         /** ItemOut */
         ItemOut: {
@@ -183,6 +189,11 @@ export interface components {
             name: string;
             /** Quantity */
             quantity: string | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
             /** Checked */
             checked: boolean;
             /** Version */
@@ -209,6 +220,8 @@ export interface components {
             name?: string | null;
             /** Quantity */
             quantity?: string | null;
+            /** Category */
+            category?: ("owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne") | null;
             /** Checked */
             checked?: boolean | null;
         };

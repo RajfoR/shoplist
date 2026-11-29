@@ -121,14 +121,33 @@ describe("ListStore — dodawanie", () => {
 
     const done = store.addItem("  Mleko ", "2 l");
     expect(store.getState().list!.items).toEqual([
-      expect.objectContaining({ id: "new-1", name: "Mleko", quantity: "2 l", version: 0, created_by: ME }),
+      expect.objectContaining({
+        id: "new-1", name: "Mleko", quantity: "2 l", category: "nabial", version: 0, created_by: ME,
+      }),
     ]);
     await flush(); // żądanie startuje w kolejnym mikrotasku (kolejka per produkt)
-    expect(api.addItem).toHaveBeenCalledWith(LIST_ID, { id: "new-1", name: "Mleko", quantity: "2 l" });
+    // Kategoria zgadnięta po nazwie i wysłana do serwera.
+    expect(api.addItem).toHaveBeenCalledWith(LIST_ID, {
+      id: "new-1", name: "Mleko", quantity: "2 l", category: "nabial",
+    });
 
     response.resolve(item("new-1", { name: "Mleko", version: 1 }));
     await expect(done).resolves.toBe(true);
     expect(store.getState().list!.items[0]!.version).toBe(1);
+  });
+
+  test("jawna kategoria wygrywa ze zgadywaniem", async () => {
+    const { store, api } = await started([]);
+    api.addItem.mockResolvedValue(item("new-1", { category: "napoje" }));
+    void store.addItem("Mleko owsiane", null, "napoje");
+    expect(store.getState().list!.items[0]!.category).toBe("napoje");
+  });
+
+  test("zmiana kategorii jest optymistyczna", async () => {
+    const { store, api } = await started([item("a", { category: "inne" })]);
+    api.updateItem.mockReturnValue(new Promise(() => {})); // serwer jeszcze nie odpowiedział
+    void store.updateItem("a", { category: "chemia" });
+    expect(store.getState().list!.items[0]!.category).toBe("chemia");
   });
 
   test("event z WS przed odpowiedzią REST nie robi duplikatu", async () => {
