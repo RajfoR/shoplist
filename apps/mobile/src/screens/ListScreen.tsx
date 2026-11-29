@@ -1,6 +1,14 @@
 import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useAuth, useList, type ConnectionStatus } from "@shoplist/core";
+import type { Category } from "@shoplist/api-client";
+import {
+  DEFAULT_CATEGORY,
+  groupByCategory,
+  guessCategory,
+  useAuth,
+  useList,
+  type ConnectionStatus,
+} from "@shoplist/core";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
@@ -15,6 +23,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CategoryPicker } from "../components/CategoryPicker";
 import { InviteSheet } from "../components/InviteSheet";
 import { ItemRow } from "../components/ItemRow";
 import { ProductScanner } from "../components/ProductScanner";
@@ -99,13 +108,18 @@ export function ListScreen({ route, navigation }: Props) {
     );
   }
 
-  // Do kupienia na górze (w kolejności dodania), kupione zjeżdżają niżej.
-  const toBuy = list.items.filter((i) => !i.checked);
+  // Do kupienia na górze, pogrupowane według alejek w sklepie (kolejność z core).
+  // Kupione zjeżdżają niżej do jednej sekcji „W koszyku”.
+  const toBuy = groupByCategory(list.items.filter((i) => !i.checked));
   const inCart = list.items.filter((i) => i.checked);
   const sections = [
-    { key: "toBuy", title: null, data: toBuy },
-    { key: "inCart", title: `W koszyku: ${inCart.length}`, data: inCart },
-  ].filter((s) => s.data.length > 0);
+    ...toBuy.map(({ category, items }) => ({
+      key: category.id,
+      title: `${category.emoji} ${category.label}`,
+      data: items,
+    })),
+    ...(inCart.length > 0 ? [{ key: "inCart", title: `W koszyku: ${inCart.length}`, data: inCart }] : []),
+  ];
 
   const isOwner = list.owner_id === user.id;
   const confirmDelete = () =>
@@ -183,7 +197,7 @@ export function ListScreen({ route, navigation }: Props) {
         )}
         <AddItemForm
           colors={c}
-          onAdd={(name, qty) => void addItem(name, qty)}
+          onAdd={(name, qty, category) => void addItem(name, qty, category)}
           onScan={() => setScannerOpen(true)}
         />
       </View>
@@ -197,7 +211,7 @@ export function ListScreen({ route, navigation }: Props) {
       <ProductScanner
         visible={scannerOpen}
         onClose={() => setScannerOpen(false)}
-        onAdd={(name, qty) => void addItem(name, qty)}
+        onAdd={(name, qty, category) => void addItem(name, qty, category)}
       />
     </KeyboardAvoidingView>
   );
@@ -205,21 +219,31 @@ export function ListScreen({ route, navigation }: Props) {
 
 interface AddItemFormProps {
   colors: Colors;
-  onAdd: (name: string, qty: string | null) => void;
+  onAdd: (name: string, qty: string | null, category: Category) => void;
   onScan: () => void;
 }
 
 function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
+  // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
+  const [categoryTouched, setCategoryTouched] = useState(false);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const changeName = (value: string) => {
+    setName(value);
+    if (!categoryTouched) setCategory(guessCategory(value));
+  };
 
   const submit = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    onAdd(trimmed, quantity.trim() || null);
+    onAdd(trimmed, quantity.trim() || null, category);
     setName("");
     setQuantity("");
+    setCategory(DEFAULT_CATEGORY);
+    setCategoryTouched(false);
     // Fokus zostaje w polu nazwy: kilka produktów pod rząd bez dotykania ekranu.
     nameRef.current?.focus();
   };
@@ -236,10 +260,18 @@ function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
       >
         <BarcodeGlyph color={c.ink} />
       </Pressable>
+      <CategoryPicker
+        variant="compact"
+        value={category}
+        onChange={(picked) => {
+          setCategory(picked);
+          setCategoryTouched(true);
+        }}
+      />
       <TextInput
         ref={nameRef}
         value={name}
-        onChangeText={setName}
+        onChangeText={changeName}
         onSubmitEditing={submit}
         submitBehavior="submit"
         returnKeyType="done"
@@ -263,12 +295,16 @@ function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
         onPress={submit}
         disabled={!name.trim()}
         accessibilityRole="button"
+        accessibilityLabel="Dodaj"
         style={({ pressed }) => [
           styles.addButton,
+          styles.addSquare,
           { backgroundColor: c.ink, opacity: !name.trim() ? 0.45 : pressed ? 0.85 : 1 },
         ]}
       >
-        <Text style={[styles.addButtonText, { color: c.paper }]}>Dodaj</Text>
+        {/* „+” zamiast „Dodaj”: w jednym rzędzie są skaner, kategoria, nazwa i ilość,
+            a na wąskim telefonie (360 dp) pole nazwy musi zostać czytelne. */}
+        <Text style={[styles.plus, { color: c.paper }]}>+</Text>
       </Pressable>
     </View>
   );
@@ -360,9 +396,11 @@ const styles = StyleSheet.create({
   scanButton: { width: 48, minHeight: 48, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
   field: { minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  qty: { width: 72 },
+  qty: { width: 64 },
   addButton: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, justifyContent: "center", alignItems: "center" },
   addButtonText: { fontSize: 16, fontWeight: "700" },
+  addSquare: { width: 48, paddingHorizontal: 0 },
+  plus: { fontSize: 28, fontWeight: "500", lineHeight: 30 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
   statusTitle: { fontSize: 22, fontWeight: "700", textAlign: "center" },
   statusBody: { fontSize: 16, textAlign: "center" },

@@ -94,13 +94,15 @@ const STEMS: [string, Category][] = Object.entries(KEYWORDS)
   .flatMap(([category, stems]) => stems.map((stem): [string, Category] => [stem, category as Category]))
   .sort((a, b) => b[0].length - a[0].length); // najdłuższe najpierw
 
+// Własna tabela zamiast String.normalize("NFD"): wynik nie zależy od silnika JS
+// (przeglądarka, Hermes na Androidzie), a polskie litery to zamknięty zestaw.
+const PL_TO_ASCII: Record<string, string> = {
+  ą: "a", ć: "c", ę: "e", ł: "l", ń: "n", ó: "o", ś: "s", ź: "z", ż: "z",
+};
+
 /** „Masło Łaciate” → „maslo laciate”: działa też, gdy ktoś pisze bez polskich znaków. */
 function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/ł/g, "l")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  return text.toLowerCase().replace(/[ąćęłńóśźż]/g, (ch) => PL_TO_ASCII[ch] ?? ch);
 }
 
 /**

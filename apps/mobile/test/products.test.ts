@@ -1,4 +1,4 @@
-import { isValidBarcode, lookupProduct, parseOffProduct } from "../src/products";
+import { isValidBarcode, lookupProduct, mapOffCategory, parseOffProduct } from "../src/products";
 
 describe("isValidBarcode", () => {
   test.each([
@@ -30,6 +30,7 @@ describe("parseOffProduct", () => {
       barcode: "5900820000202",
       name: "Mleko UHT 3,2% Łaciate",
       quantity: "1 l",
+      category: "nabial", // bez tagów OFF: zgadnięta po nazwie
     });
   });
 
@@ -50,6 +51,28 @@ describe("parseOffProduct", () => {
   });
 });
 
+describe("kategoria z Open Food Facts", () => {
+  test.each([
+    [["en:beverages", "en:carbonated-drinks", "en:sodas"], "napoje"],
+    [["en:dairies", "en:milks", "en:uht-milks"], "nabial"],
+    [["en:plant-based-foods-and-beverages", "en:beverages", "en:milk-substitutes"], "napoje"],
+    [["en:frozen-foods", "en:vegetables", "en:frozen-vegetables"], "mrozonki"],
+    [["en:snacks", "en:sweet-snacks", "en:chocolates"], "slodycze"],
+    [["en:some-unknown-tag"], null],
+  ])("%j → %s", (tags, expected) => {
+    expect(mapOffCategory(tags)).toBe(expected);
+  });
+
+  test("tag z OFF wygrywa ze zgadywaniem po nazwie", () => {
+    // „Mleko owsiane” po nazwie byłoby nabiałem, ale OFF wie, że to napój roślinny.
+    const json = {
+      status: 1,
+      product: { product_name: "Mleko owsiane", categories_tags: ["en:beverages", "en:oat-based-drinks"] },
+    };
+    expect(parseOffProduct("1", json)?.category).toBe("napoje");
+  });
+});
+
 describe("lookupProduct", () => {
   const response = (status: number, body: unknown = {}) =>
     ({ status, ok: status >= 200 && status < 300, json: async () => body }) as Response;
@@ -62,10 +85,11 @@ describe("lookupProduct", () => {
 
     expect(result).toEqual({
       status: "found",
-      product: { barcode: "5901234123457", name: "Masło", quantity: "200 g" },
+      product: { barcode: "5901234123457", name: "Masło", quantity: "200 g", category: "nabial" },
     });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/api/v2/product/5901234123457");
+    expect(url).toContain("categories_tags");
     expect(init.headers).toEqual({ "User-Agent": expect.stringContaining("Shoplist") });
   });
 

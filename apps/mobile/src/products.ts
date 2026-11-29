@@ -1,5 +1,7 @@
 // Wyszukiwanie produktu po kodzie kreskowym w Open Food Facts:
 // otwartej, darmowej bazie produktów spożywczych (bez klucza API).
+import type { Category } from "@shoplist/api-client";
+import { guessCategory } from "@shoplist/core";
 
 const OFF_URL = "https://world.openfoodfacts.org/api/v2/product";
 // OFF prosi, żeby każda aplikacja przedstawiała się własnym User-Agentem.
@@ -10,6 +12,7 @@ export interface ScannedProduct {
   barcode: string;
   name: string;
   quantity: string | null;
+  category: Category;
 }
 
 export type LookupResult =
@@ -37,6 +40,50 @@ interface OffProduct {
   generic_name?: string;
   brands?: string;
   quantity?: string;
+  categories_tags?: string[];
+}
+
+/**
+ * Kategorie Open Food Facts (taksonomia, np. "en:dairies") → nasze kategorie.
+ * Kolejność ma znaczenie: pierwsza pasująca wygrywa. Mrożonki są przed warzywami,
+ * bo mrożony groszek ma też tag warzyw; napoje przed nabiałem, bo napoje roślinne
+ * mają tagi „mlecznopodobne”.
+ */
+const OFF_CATEGORY_MAP: [string, Category][] = [
+  ["en:frozen-foods", "mrozonki"],
+  ["en:ice-creams-and-sorbets", "mrozonki"],
+  ["en:beverages", "napoje"],
+  ["en:dairies", "nabial"],
+  ["en:eggs", "nabial"],
+  ["en:cheeses", "nabial"],
+  ["en:meats", "mieso_ryby"],
+  ["en:seafood", "mieso_ryby"],
+  ["en:fishes", "mieso_ryby"],
+  ["en:breads", "pieczywo"],
+  ["en:fruits", "owoce_warzywa"],
+  ["en:vegetables", "owoce_warzywa"],
+  ["en:fresh-foods", "owoce_warzywa"],
+  ["en:sweet-snacks", "slodycze"],
+  ["en:salty-snacks", "slodycze"],
+  ["en:chocolates", "slodycze"],
+  ["en:biscuits-and-cakes", "slodycze"],
+  ["en:confectioneries", "slodycze"],
+  ["en:cereals-and-potatoes", "spizarnia"],
+  ["en:pastas", "spizarnia"],
+  ["en:condiments", "spizarnia"],
+  ["en:sauces", "spizarnia"],
+  ["en:spreads", "spizarnia"],
+  ["en:canned-foods", "spizarnia"],
+  ["en:breakfasts", "spizarnia"],
+  ["en:sweeteners", "spizarnia"],
+  ["en:fats", "spizarnia"],
+];
+
+/** Pierwsza pasująca kategoria z listy tagów OFF albo null. */
+export function mapOffCategory(tags: readonly string[] | undefined): Category | null {
+  if (!tags?.length) return null;
+  const found = OFF_CATEGORY_MAP.find(([tag]) => tags.includes(tag));
+  return found ? found[1] : null;
 }
 
 /** Odpowiedź Open Food Facts → nazwa i ilość do naszej listy (albo null). */
@@ -54,10 +101,13 @@ export function parseOffProduct(barcode: string, json: unknown): ScannedProduct 
     brand && !baseName.toLowerCase().includes(brand.toLowerCase()) ? `${baseName} ${brand}` : baseName;
 
   const quantity = product.quantity?.trim() || null;
+  const name = withBrand.slice(0, 120); // limity długości jak w backendzie
   return {
     barcode,
-    name: withBrand.slice(0, 120), // limity długości jak w backendzie
+    name,
     quantity: quantity ? quantity.slice(0, 40) : null,
+    // Kategoria z bazy OFF, a gdy jej brak, zgadujemy po nazwie (jak przy wpisywaniu).
+    category: mapOffCategory(product.categories_tags) ?? guessCategory(name),
   };
 }
 
@@ -66,7 +116,7 @@ export async function lookupProduct(barcode: string, fetchImpl: typeof fetch = f
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const url = `${OFF_URL}/${encodeURIComponent(barcode)}?fields=product_name,product_name_pl,generic_name,brands,quantity`;
+    const url = `${OFF_URL}/${encodeURIComponent(barcode)}?fields=product_name,product_name_pl,generic_name,brands,quantity,categories_tags`;
     const res = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT }, signal: controller.signal });
     if (res.status === 404) return { status: "not_found" };
     if (res.status === 429 || res.status === 503) {

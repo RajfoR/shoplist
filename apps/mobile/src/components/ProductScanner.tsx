@@ -1,3 +1,4 @@
+import type { Category } from "@shoplist/api-client";
 import type { BarcodeScanningResult } from "expo-camera";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
@@ -16,12 +17,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { isValidBarcode, lookupProduct, type ScannedProduct } from "../products";
 import { useColors, type Colors } from "../theme";
+import { CategoryPicker } from "./CategoryPicker";
 import { ScannerCamera } from "./ScannerCamera";
 
 export interface ProductScannerProps {
   visible: boolean;
   onClose: () => void;
-  onAdd: (name: string, quantity: string | null) => void;
+  /** Bez kategorii (produkt wpisany ręcznie) ListStore zgadnie ją po nazwie. */
+  onAdd: (name: string, quantity: string | null, category?: Category) => void;
 }
 
 type Phase =
@@ -73,8 +76,8 @@ export function ProductScanner({ visible, onClose, onAdd }: ProductScannerProps)
     busy.current = false;
   };
 
-  const add = (name: string, quantity: string | null) => {
-    onAdd(name, quantity);
+  const add = (name: string, quantity: string | null, category?: Category) => {
+    onAdd(name, quantity, category);
     setLastAdded(name);
     scanAgain(); // od razu można skanować kolejny produkt
   };
@@ -118,6 +121,9 @@ export function ProductScanner({ visible, onClose, onAdd }: ProductScannerProps)
               manualName={manualName}
               onManualName={setManualName}
               onAdd={add}
+              onChangeCategory={(category) =>
+                setPhase((p) => (p.kind === "found" ? { ...p, product: { ...p.product, category } } : p))
+              }
               onRetry={(code) => void lookup(code)}
               onScanAgain={scanAgain}
             />
@@ -133,13 +139,15 @@ interface ResultCardProps {
   colors: Colors;
   manualName: string;
   onManualName: (name: string) => void;
-  onAdd: (name: string, quantity: string | null) => void;
+  onAdd: (name: string, quantity: string | null, category?: Category) => void;
+  onChangeCategory: (category: Category) => void;
   onRetry: (code: string) => void;
   onScanAgain: () => void;
 }
 
 /** Wynik skanu: szukanie, znaleziony produkt, brak w bazie albo błąd sieci. */
-function ResultCard({ phase, colors: c, manualName, onManualName, onAdd, onRetry, onScanAgain }: ResultCardProps) {
+function ResultCard(props: ResultCardProps) {
+  const { phase, colors: c, manualName, onManualName, onAdd, onChangeCategory, onRetry, onScanAgain } = props;
   if (phase.kind === "scanning") return null;
 
   const card = [styles.card, { backgroundColor: c.paper, borderColor: c.line }];
@@ -159,14 +167,16 @@ function ResultCard({ phase, colors: c, manualName, onManualName, onAdd, onRetry
   }
 
   if (phase.kind === "found") {
-    const { name, quantity } = phase.product;
+    const { name, quantity, category } = phase.product;
     return (
       <View style={card}>
         <Text style={[styles.productName, { color: c.ink }]}>{name}</Text>
         {quantity && <Text style={{ color: c.muted }}>{quantity}</Text>}
+        {/* Kategoria z Open Food Facts; można ją poprawić przed dodaniem. */}
+        <CategoryPicker value={category} onChange={onChangeCategory} />
         <View style={styles.actions}>
           {secondary}
-          <PrimaryButton colors={c} label="Dodaj do listy" onPress={() => onAdd(name, quantity)} />
+          <PrimaryButton colors={c} label="Dodaj do listy" onPress={() => onAdd(name, quantity, category)} />
         </View>
       </View>
     );
