@@ -113,3 +113,17 @@ Dwa sposoby wejścia, oba kończą się tym samym `TokenOut` (JWT ważny 30 dni)
   żeby nie dało się sprawdzić, kto ma konto.
 - `username` widzi tylko jego właściciel (`/me`, `TokenOut.user`). Członkowie listy
   i osoby online dostają `User` bez loginu.
+
+## Limity żądań (rate limiting)
+
+| Endpoint | Limit | Klucz |
+|---|---|---|
+| `POST /auth/guest` | 60 / min | adres IP |
+| `POST /auth/login` | 10 / min | adres IP |
+| `POST /auth/register`, `POST /auth/upgrade` | 10 / min | adres IP |
+| `POST /lists/{id}/items` | 60 / min | użytkownik (z tokenu) |
+
+Po przekroczeniu: **429** `{"detail": "Za dużo prób…"}` i nagłówek `Retry-After: 60`.
+Za reverse proxy adres IP bierzemy z `X-Forwarded-For` (uvicorn `--proxy-headers`),
+inaczej wszyscy mieliby IP Caddy'ego. Na prezentacji cała sala za NAT-em to jedno IP,
+dlatego wejście gościa ma wyższy limit, a dodawanie produktów liczy się per osoba.

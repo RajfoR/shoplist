@@ -16,6 +16,7 @@ from app import models  # noqa: E402, F401  (rejestruje tabele w metadata)
 from app.config import settings  # noqa: E402
 from app.db import Base, get_sessionmaker  # noqa: E402
 from app.main import app  # noqa: E402
+from app.ratelimit import limiter  # noqa: E402
 
 
 @pytest.fixture
@@ -30,6 +31,9 @@ def client():
             await conn.run_sync(Base.metadata.create_all)
 
     asyncio.run(reset_schema())
+    # Liczniki limitów od zera w każdym teście: inaczej testy tworzące wielu gości
+    # z tego samego „adresu” TestClienta wpadałyby na limit z poprzednich testów.
+    limiter.reset()
     sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
     app.dependency_overrides[get_sessionmaker] = lambda: sessionmaker
     with TestClient(app) as c:

@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     jwt_ttl_days: int = 30
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Wyłączenie (RATE_LIMIT_ENABLED=false) tylko do testu obciążeniowego z jednej maszyny.
+    rate_limit_enabled: bool = True
 
 
 settings = Settings()

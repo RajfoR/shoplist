@@ -10,6 +10,7 @@ export function describeError(error: Error): string {
     if (error.status === 403) return "Tylko właściciel może usunąć tę listę.";
     if (error.status === 404) return "Tego już nie ma: ktoś usunął to przed chwilą.";
     if (error.status === 422) return "Sprawdź wpisaną nazwę: jest pusta albo za długa.";
+    if (error.status === 429) return "Za szybko. Odczekaj chwilę i spróbuj ponownie. Zmiana została cofnięta.";
   }
   return "Coś poszło nie tak. Zmiana została cofnięta.";
 }

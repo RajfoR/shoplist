@@ -1,7 +1,7 @@
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,7 @@ from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
 from app.db import get_session
 from app.models import Item, ListMember, ShoppingList, User, utcnow
+from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.schemas import (
     ItemCreate,
@@ -139,7 +140,9 @@ async def delete_list(
 
 
 @router.post("/lists/{list_id}/items", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit(ADD_ITEM_LIMIT, key_func=user_or_ip)
 async def add_item(
+    request: Request,
     list_id: uuid.UUID,
     body: ItemCreate,
     user: User = Depends(current_user),
