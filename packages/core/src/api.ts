@@ -3,9 +3,9 @@ import type {
   ItemCreate,
   ItemUpdate,
   ListDetail,
+  Me,
   ShoppingList,
   TokenOut,
-  User,
 } from "@shoplist/api-client";
 
 /** Serwer odpowiedział statusem błędu (4xx/5xx). */
@@ -70,7 +70,14 @@ export function createApi(opts: ApiOptions) {
 
   return {
     loginAsGuest: (display_name: string) => request<TokenOut>("POST", "/auth/guest", { display_name }),
-    me: () => request<User>("GET", "/me"),
+    register: (username: string, password: string, display_name: string) =>
+      request<TokenOut>("POST", "/auth/register", { username, password, display_name }),
+    login: (username: string, password: string) =>
+      request<TokenOut>("POST", "/auth/login", { username, password }),
+    /** Gość dostaje login i hasło; listy zostają (to ten sam użytkownik). */
+    upgradeAccount: (username: string, password: string) =>
+      request<TokenOut>("POST", "/auth/upgrade", { username, password }),
+    me: () => request<Me>("GET", "/me"),
     getLists: () => request<ShoppingList[]>("GET", "/lists"),
     createList: (name: string) => request<ListDetail>("POST", "/lists", { name }),
     getList: (listId: string) => request<ListDetail>("GET", `/lists/${id(listId)}`),

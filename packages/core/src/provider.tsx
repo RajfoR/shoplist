@@ -1,4 +1,4 @@
-import type { User } from "@shoplist/api-client";
+import type { Me, TokenOut } from "@shoplist/api-client";
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { createApi, type Api } from "./api";
@@ -21,18 +21,22 @@ export interface ShoplistConfig {
 export type AuthState =
   | { status: "loading" }
   | { status: "anonymous" }
-  | { status: "authenticated"; token: string; user: User };
+  | { status: "authenticated"; token: string; user: Me };
 
 interface Session {
   token: string;
-  user: User;
+  user: Me;
 }
 
 export interface ShoplistContextValue {
   config: ShoplistConfig;
   api: Api;
   auth: AuthState;
-  loginAsGuest: (displayName: string) => Promise<User>;
+  loginAsGuest: (displayName: string) => Promise<Me>;
+  login: (username: string, password: string) => Promise<Me>;
+  register: (username: string, password: string, displayName: string) => Promise<Me>;
+  /** Gość zakłada konto (login + hasło) i zostaje zalogowany na tym samym profilu. */
+  upgradeAccount: (username: string, password: string) => Promise<Me>;
   logout: () => Promise<void>;
 }
 
@@ -91,21 +95,40 @@ export function ShoplistProvider({ config, children }: { config: ShoplistConfig;
     };
   }, [storage]);
 
-  const loginAsGuest = useCallback(
-    async (displayName: string) => {
-      const res = await api.loginAsGuest(displayName.trim());
+  // Każdy sposób wejścia (gość, login, rejestracja, zapis konta) kończy się tak samo:
+  // zapisujemy token i użytkownika, więc następne uruchomienie nie wymaga logowania.
+  const startSession = useCallback(
+    async (res: TokenOut) => {
       const session: Session = { token: res.access_token, user: res.user };
       await storage.setItem(SESSION_KEY, JSON.stringify(session));
       tokenRef.current = session.token;
       setAuth({ status: "authenticated", ...session });
       return res.user;
     },
-    [api, storage],
+    [storage],
+  );
+
+  const loginAsGuest = useCallback(
+    async (displayName: string) => startSession(await api.loginAsGuest(displayName.trim())),
+    [api, startSession],
+  );
+  const login = useCallback(
+    async (username: string, password: string) => startSession(await api.login(username.trim(), password)),
+    [api, startSession],
+  );
+  const register = useCallback(
+    async (username: string, password: string, displayName: string) =>
+      startSession(await api.register(username.trim(), password, displayName.trim())),
+    [api, startSession],
+  );
+  const upgradeAccount = useCallback(
+    async (username: string, password: string) => startSession(await api.upgradeAccount(username.trim(), password)),
+    [api, startSession],
   );
 
   const value = useMemo(
-    () => ({ config, api, auth, loginAsGuest, logout }),
-    [config, api, auth, loginAsGuest, logout],
+    () => ({ config, api, auth, loginAsGuest, login, register, upgradeAccount, logout }),
+    [config, api, auth, loginAsGuest, login, register, upgradeAccount, logout],
   );
 
   return <ShoplistContext.Provider value={value}>{children}</ShoplistContext.Provider>;

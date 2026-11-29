@@ -15,6 +15,7 @@ const meta = {
     onCreate: fn(),
     onLogout: fn(),
     onRetry: fn(),
+    onSaveAccount: fn(),
   },
 } satisfies Meta<typeof ListsView>;
 
@@ -25,3 +26,7 @@ export const KilkaList: Story = { name: "Kilka list" };
 export const Pusto: Story = { name: "Pusto", args: { lists: [] } };
 export const Wczytywanie: Story = { name: "Wczytywanie", args: { lists: [], loading: true } };
 export const Blad: Story = { name: "Błąd", args: { lists: [], error: "Nie udało się wczytać list. Sprawdź połączenie." } };
+
+/** Gość: zachęta do zapisania konta (listy zostają) i ostrzeżenie przy wylogowaniu. */
+export const JakoGosc: Story = { name: "Jako gość", args: { isGuest: true } };
+export const ZKontem: Story = { name: "Z kontem", args: { isGuest: false, username: "rafal" } };

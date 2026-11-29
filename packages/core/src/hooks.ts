@@ -11,11 +11,14 @@ export function useShoplist(): ShoplistContextValue {
 }
 
 export function useAuth() {
-  const { auth, loginAsGuest, logout } = useShoplist();
+  const { auth, loginAsGuest, login, register, upgradeAccount, logout } = useShoplist();
   return {
     status: auth.status,
     user: auth.status === "authenticated" ? auth.user : null,
     loginAsGuest,
+    login,
+    register,
+    upgradeAccount,
     logout,
   };
 }
