@@ -1,25 +1,16 @@
 import { useHeaderHeight } from "@react-navigation/elements";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { Category } from "@shoplist/api-client";
-import {
-  DEFAULT_CATEGORY,
-  groupByCategory,
-  guessCategory,
-  useAuth,
-  useList,
-  type ConnectionStatus,
-} from "@shoplist/core";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
+import { groupByCategory, useAuth, useList, type ConnectionStatus } from "@shoplist/core";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   SectionList,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,6 +79,18 @@ export function ListScreen({ route, navigation }: Props) {
         : undefined,
     });
   }, [navigation, listName, loaded, c.ink]);
+
+  // Gdy klawiatura jest otwarta, zasłania pasek nawigacji systemu, więc dolny margines
+  // na ten pasek (insets.bottom) robiłby pustą dziurę między polem a klawiaturą.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true));
+    const hidden = Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
 
   // Toast z błędem znika sam po kilku sekundach.
   useEffect(() => {
@@ -174,10 +177,17 @@ export function ListScreen({ route, navigation }: Props) {
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={
-          <View style={styles.meta}>
-            <LiveBadge status={connection} colors={c} />
-            <Members members={list.members} online={online} currentUserId={user.id} />
-          </View>
+          <>
+            <View style={styles.meta}>
+              <LiveBadge status={connection} colors={c} />
+              <Members members={list.members} online={online} currentUserId={user.id} />
+            </View>
+            {toBuy.length === 0 && inCart.length > 0 && (
+              <EmptyCard colors={c} icon="🎉" title="Wszystko kupione!">
+                Możesz wyczyścić koszyk albo dopisać coś jeszcze.
+              </EmptyCard>
+            )}
+          </>
         }
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionRow}>
@@ -189,8 +199,17 @@ export function ListScreen({ route, navigation }: Props) {
             )}
           </View>
         )}
-        renderItem={({ item }) => (
-          <View style={{ backgroundColor: c.paper }}>
+        // Każda sekcja wygląda jak jedna karta (jak „kartka” na webie): zaokrąglamy
+        // górę pierwszego i dół ostatniego wiersza sekcji.
+        renderItem={({ item, index, section }) => (
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: c.paper },
+              index === 0 && styles.cardTop,
+              index === section.data.length - 1 && styles.cardBottom,
+            ]}
+          >
             <ItemRow
               item={item}
               onToggle={(id) => void toggleItem(id)}
@@ -206,9 +225,9 @@ export function ListScreen({ route, navigation }: Props) {
           </View>
         )}
         ListEmptyComponent={
-          <Text style={[styles.empty, { color: c.muted }]}>
-            🛒 Lista jest pusta. Wpisz pierwszą rzecz w polu na dole ekranu albo zeskanuj kod produktu.
-          </Text>
+          <EmptyCard colors={c} icon="🛒" title="Lista jest pusta">
+            Wpisz pierwszą rzecz w polu na dole ekranu, zeskanuj kod produktu albo zaproś znajomych.
+          </EmptyCard>
         }
         ListFooterComponent={
           <View style={styles.footer}>
@@ -226,7 +245,9 @@ export function ListScreen({ route, navigation }: Props) {
         }
       />
 
-      <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12), borderColor: c.line }]}>
+      <View
+        style={[styles.dock, { paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 12), borderColor: c.line }]}
+      >
         {error && (
           <Pressable onPress={clearError} accessibilityRole="alert" style={[styles.toast, { backgroundColor: c.ink }]}>
             <Text style={[styles.toastText, { color: c.paper }]}>{describeError(error)}</Text>
@@ -262,6 +283,24 @@ export function ListScreen({ route, navigation }: Props) {
 /** React Native wysyła plik z dysku jako {uri, name, type} w FormData (w przeglądarce byłby to File). */
 function photoFile(uri: string) {
   return { uri, name: "photo.jpg", type: "image/jpeg" };
+}
+
+/** Pusty stan w karcie: ten sam układ co na webie (ikona, pogrubiony tytuł, podpowiedź). */
+interface EmptyCardProps {
+  colors: Colors;
+  icon: string;
+  title: string;
+  children: string;
+}
+
+function EmptyCard({ colors: c, icon, title, children }: EmptyCardProps) {
+  return (
+    <View style={[styles.emptyCard, { backgroundColor: c.paper }]}>
+      <Text style={styles.emptyIcon}>{icon}</Text>
+      <Text style={[styles.emptyTitle, { color: c.ink }]}>{title}</Text>
+      <Text style={[styles.emptyBody, { color: c.muted }]}>{children}</Text>
+    </View>
+  );
 }
 
 const LIVE_LABEL: Record<ConnectionStatus, string> = {
@@ -326,10 +365,32 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 14, fontWeight: "600" },
   live: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingRight: 18 },
+  // alignItems: center, nie baseline: „Wyczyść kupione” siedzi w Pressable (View), a View
+  // nie ma linii bazowej tekstu, więc Android wyrównywał go wyżej niż tytuł sekcji.
+  sectionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 24,
+    paddingTop: 20,
+    paddingBottom: 8,
+  },
   clear: { fontSize: 14, fontWeight: "700" },
-  sectionTitle: { fontSize: 14, fontWeight: "700", paddingHorizontal: 18, paddingTop: 20, paddingBottom: 6 },
-  empty: { paddingHorizontal: 18, paddingVertical: 32, fontSize: 16 },
+  sectionTitle: { fontSize: 14, fontWeight: "700" },
+  card: { marginHorizontal: 12, overflow: "hidden" },
+  cardTop: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  cardBottom: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+  emptyCard: {
+    alignItems: "center",
+    gap: 4,
+    marginHorizontal: 12,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+  },
+  emptyIcon: { fontSize: 36, marginBottom: 4 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", textAlign: "center" },
+  emptyBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   footer: { alignItems: "center", gap: 18, paddingTop: 20 },
   hint: { fontSize: 13, textAlign: "center", paddingHorizontal: 24 },
   deleteList: { fontSize: 15, textDecorationLine: "underline" },

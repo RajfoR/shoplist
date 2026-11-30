@@ -4,8 +4,8 @@ import { CATEGORIES, categoryInfo } from "@shoplist/core";
 export interface CategorySelectProps {
   value: Category;
   onChange: (category: Category) => void;
-  /** compact: samo emoji (formularz dodawania), full: emoji + nazwa (edycja). */
-  variant?: "compact" | "full";
+  /** pill: mała pigułka z emoji i nazwą (formularz dodawania), full: pole formularza (edycja). */
+  variant?: "pill" | "full";
   disabled?: boolean;
 }
 
@@ -17,7 +17,7 @@ export function CategorySelect({ value, onChange, variant = "full", disabled }: 
   const info = categoryInfo(value);
   const select = (
     <select
-      className={variant === "compact" ? "category-pick__select" : "field category-select"}
+      className={variant === "pill" ? "category-pill__select" : "field category-select"}
       value={value}
       onChange={(e) => onChange(e.target.value as Category)}
       aria-label={`Kategoria: ${info.label}`}
@@ -33,11 +33,17 @@ export function CategorySelect({ value, onChange, variant = "full", disabled }: 
 
   if (variant === "full") return select;
 
-  // Wersja kompaktowa: widać tylko emoji, a przezroczysty <select> leży na wierzchu,
-  // więc dotknięcie otwiera normalny wybierak z pełnymi nazwami.
+  // Pigułka: widać emoji i nazwę, a przezroczysty <select> leży na wierzchu,
+  // więc dotknięcie otwiera normalny, systemowy wybierak z pełną listą.
   return (
-    <span className="field category-pick" title={info.label}>
+    <span className="category-pill">
       <span aria-hidden>{info.emoji}</span>
+      <span className="category-pill__label" aria-hidden>
+        {info.label}
+      </span>
+      <span className="category-pill__chevron" aria-hidden>
+        ▾
+      </span>
       {select}
     </span>
   );

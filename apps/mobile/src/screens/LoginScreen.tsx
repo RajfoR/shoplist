@@ -189,7 +189,9 @@ function Segmented({ colors: c, value, onChange }: { colors: Colors; value: Mode
             accessibilityState={{ selected }}
             style={[styles.segment, selected && { backgroundColor: c.paper }]}
           >
-            <Text style={[styles.segmentText, { color: selected ? c.ink : c.muted }]}>{m.label}</Text>
+            <Text style={[styles.segmentText, { color: selected ? c.ink : c.muted }]} numberOfLines={1}>
+              {m.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -199,7 +201,9 @@ function Segmented({ colors: c, value, onChange }: { colors: Colors; value: Mode
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 32, gap: 12 },
+  // Od góry, nie wyśrodkowane: przy wyśrodkowaniu zmiana zakładki (inna liczba pól)
+  // przesuwała cały ekran w pionie. Teraz tytuł i zakładki stoją w miejscu.
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 32, gap: 12 },
   title: { fontSize: 52, fontWeight: "800", letterSpacing: -2 },
   lead: { fontSize: 18, lineHeight: 26, marginBottom: 8 },
   segmented: { flexDirection: "row", padding: 4, borderRadius: 12, gap: 4, marginBottom: 4 },

@@ -9,8 +9,8 @@ import { useColors } from "../theme";
 export interface CategoryPickerProps {
   value: Category;
   onChange: (category: Category) => void;
-  /** compact: kwadrat z samym emoji (formularz dodawania), full: emoji + nazwa (edycja). */
-  variant?: "compact" | "full";
+  /** pill: mała pigułka z emoji i nazwą (formularz dodawania), full: pole formularza (edycja). */
+  variant?: "pill" | "full";
 }
 
 /** Przycisk z aktualną kategorią. Dotknięcie wysuwa arkusz z listą kategorii. */
@@ -27,13 +27,22 @@ export function CategoryPicker({ value, onChange, variant = "full" }: CategoryPi
         accessibilityLabel={`Kategoria: ${info.label}`}
         accessibilityHint="Otwiera listę kategorii"
         style={({ pressed }) => [
-          variant === "compact" ? styles.compact : styles.full,
+          variant === "pill" ? styles.pill : styles.full,
           { borderColor: c.line, backgroundColor: c.paper, opacity: pressed ? 0.6 : 1 },
         ]}
       >
-        <Text style={styles.emoji}>{info.emoji}</Text>
-        {variant === "full" && (
+        {variant === "pill" ? (
+          // Jak na webie: emoji + nazwa + ▾. Widać, co aplikacja zgadła z nazwy produktu.
           <>
+            <Text style={styles.pillEmoji}>{info.emoji}</Text>
+            <Text style={[styles.pillLabel, { color: c.ink }]} numberOfLines={1}>
+              {info.label}
+            </Text>
+            <Text style={[styles.pillChevron, { color: c.muted }]}>▾</Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.emoji}>{info.emoji}</Text>
             <Text style={[styles.fullLabel, { color: c.ink }]}>{info.label}</Text>
             <Text style={[styles.chevron, { color: c.muted }]}>›</Text>
           </>
@@ -98,14 +107,19 @@ function CategorySheet({ visible, value, onSelect, onClose }: CategorySheetProps
 }
 
 const styles = StyleSheet.create({
-  compact: {
-    width: 48,
-    minHeight: 48,
-    borderWidth: 1.5,
-    borderRadius: 10,
+  pill: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 6,
+    minHeight: 36,
+    flexShrink: 1,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderRadius: 999,
   },
+  pillEmoji: { fontSize: 15 },
+  pillLabel: { flexShrink: 1, fontSize: 14, fontWeight: "600" },
+  pillChevron: { fontSize: 12 },
   full: {
     flexDirection: "row",
     alignItems: "center",

@@ -44,55 +44,61 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemForm
 
   return (
     <form className="add-item" onSubmit={submit}>
-      <CategorySelect
-        variant="compact"
-        value={category}
-        onChange={(c) => {
-          setCategory(c);
-          setCategoryTouched(true);
-        }}
-        disabled={disabled}
-      />
-      {/* Aparat siedzi w polu nazwy (jak w komunikatorach): nie zabiera miejsca w rzędzie. */}
-      <div className={allowPhoto ? "add-item__name add-item__name--photo" : "add-item__name"}>
-        <input
-          ref={nameRef}
-          className="field"
-          value={name}
-          onChange={(e) => changeName(e.target.value)}
-          placeholder="Co kupić?"
-          aria-label="Co kupić?"
-          maxLength={120}
-          enterKeyHint="done"
+      {/* Kategoria nad polem, z nazwą: widać, co aplikacja zgadła („Mleko” → Nabiał),
+          a w rzędzie z polem zostaje miejsce na nazwę produktu. */}
+      <div className="add-item__tools">
+        <CategorySelect
+          variant="pill"
+          value={category}
+          onChange={(c) => {
+            setCategory(c);
+            setCategoryTouched(true);
+          }}
           disabled={disabled}
         />
-        {allowPhoto && (
-          <PhotoAttach
-            photo={photo}
-            disabled={disabled}
-            onChange={(file) => {
-              setPhoto(file);
-              nameRef.current?.focus();
-            }}
-          />
-        )}
       </div>
-      <input
-        className="field field--qty"
-        value={quantity}
-        onChange={(e) => setQuantity(e.target.value)}
-        placeholder="ile?"
-        aria-label="Ilość"
-        maxLength={40}
-        disabled={disabled}
-      />
-      {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce): więcej miejsca na nazwę. */}
-      <button type="submit" className="button add-item__submit" disabled={disabled || !name.trim()} aria-label="Dodaj">
-        <span className="add-item__submit-text">Dodaj</span>
-        <span className="add-item__submit-plus" aria-hidden>
-          +
-        </span>
-      </button>
+      <div className="add-item__row">
+        {/* Aparat siedzi w polu nazwy (jak w komunikatorach): nie zabiera miejsca w rzędzie. */}
+        <div className={allowPhoto ? "add-item__name add-item__name--photo" : "add-item__name"}>
+          <input
+            ref={nameRef}
+            className="field"
+            value={name}
+            onChange={(e) => changeName(e.target.value)}
+            placeholder="Co kupić?"
+            aria-label="Co kupić?"
+            maxLength={120}
+            enterKeyHint="done"
+            disabled={disabled}
+          />
+          {allowPhoto && (
+            <PhotoAttach
+              photo={photo}
+              disabled={disabled}
+              onChange={(file) => {
+                setPhoto(file);
+                nameRef.current?.focus();
+              }}
+            />
+          )}
+        </div>
+        <input
+          className="field field--qty"
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+          placeholder="ile?"
+          aria-label="Ilość"
+          maxLength={40}
+          disabled={disabled}
+        />
+        {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce): więcej miejsca na nazwę. */}
+        <button type="submit" className="button add-item__submit" disabled={disabled || !name.trim()} aria-label="Dodaj">
+          <span className="add-item__submit-text">Dodaj</span>
+          <span className="add-item__submit-plus" aria-hidden>
+            +
+          </span>
+        </button>
+      </div>
     </form>
   );
 }

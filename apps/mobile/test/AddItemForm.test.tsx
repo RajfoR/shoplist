@@ -111,3 +111,11 @@ test("anulowanie galerii niczego nie dołącza", async () => {
   await user.press(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
   expect(screen.getByRole("button", { name: "Dołącz zdjęcie" })).toBeOnTheScreen();
 });
+
+test("pigułka kategorii pokazuje, co aplikacja zgadła z nazwy", async () => {
+  const { user } = await setup();
+  expect(screen.getByRole("button", { name: "Kategoria: Inne" })).toBeOnTheScreen();
+  await user.type(screen.getByLabelText("Co kupić?"), "Mleko");
+  expect(screen.getByRole("button", { name: "Kategoria: Nabiał i jajka" })).toBeOnTheScreen();
+  expect(screen.getByText("Nabiał i jajka")).toBeOnTheScreen();
+});
