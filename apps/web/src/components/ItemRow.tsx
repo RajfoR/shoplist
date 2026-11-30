@@ -15,27 +15,17 @@ export interface ItemRowProps {
   author?: User;
   /** Pełny adres zdjęcia (null = brak zdjęcia). */
   photoSrc?: string | null;
-  onPhoto?: (id: string, file: File) => Promise<unknown>;
+  onPhoto?: (id: string, file: File) => void;
   onRemovePhoto?: (id: string) => void;
+  /** Zdjęcie właśnie się wysyła (stan z ListStore, wspólny dla edycji i dodawania). */
+  uploading?: boolean;
 }
 
 export function ItemRow(props: ItemRowProps) {
-  const { item, onToggle, onUpdate, onDelete, author, photoSrc, onPhoto, onRemovePhoto } = props;
+  const { item, onToggle, onUpdate, onDelete, author, photoSrc, onPhoto, onRemovePhoto, uploading } = props;
   const [editing, setEditing] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const checkboxId = useId();
-
-  const sendPhoto = async (file: File) => {
-    if (!onPhoto) return;
-    setEditing(false);
-    setUploading(true);
-    try {
-      await onPhoto(item.id, file);
-    } finally {
-      setUploading(false);
-    }
-  };
 
   if (editing) {
     return (
@@ -49,7 +39,14 @@ export function ItemRow(props: ItemRowProps) {
             if (Object.keys(patch).length > 0) onUpdate(item.id, patch);
           }}
           onDelete={() => onDelete(item.id)}
-          onPhoto={onPhoto ? (file) => void sendPhoto(file) : undefined}
+          onPhoto={
+            onPhoto
+              ? (file) => {
+                  setEditing(false);
+                  onPhoto(item.id, file);
+                }
+              : undefined
+          }
         />
       </li>
     );

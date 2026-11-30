@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ItemRow } from "../src/components/ItemRow";
@@ -91,9 +91,8 @@ test("miniatura zdjęcia otwiera podgląd, z którego można usunąć zdjęcie",
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("dodanie zdjęcia z edycji wysyła plik i pokazuje stan wysyłania", async () => {
-  let finish: () => void = () => {};
-  const onPhoto = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+test("dodanie zdjęcia z edycji wysyła plik i zamyka edycję", async () => {
+  const onPhoto = jest.fn();
   const user = userEvent.setup();
   const it = item("Jogurt");
   render(
@@ -106,9 +105,16 @@ test("dodanie zdjęcia z edycji wysyła plik i pokazuje stan wysyłania", async 
   await user.upload(screen.getByLabelText("Zdjęcie produktu"), file);
 
   expect(onPhoto).toHaveBeenCalledWith(it.id, file);
+  expect(screen.queryByRole("textbox", { name: "Nazwa" })).toBeNull();
+});
+
+test("w trakcie wysyłania zamiast miniatury jest stan „Wysyłam zdjęcie”", () => {
+  render(
+    <ul>
+      <ItemRow item={item("Jogurt")} onToggle={jest.fn()} onUpdate={jest.fn()} onDelete={jest.fn()} uploading />
+    </ul>,
+  );
   expect(screen.getByRole("status", { name: "Wysyłam zdjęcie" })).toBeTruthy();
-  await act(async () => finish());
-  await waitFor(() => expect(screen.queryByRole("status", { name: "Wysyłam zdjęcie" })).toBeNull());
 });
 
 test("autor produktu ma kółko z inicjałami", () => {

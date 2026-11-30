@@ -24,7 +24,7 @@ export interface ListViewProps {
   onDismissNotice?: (id: number) => void;
   error?: string | null;
   onDismissError?: () => void;
-  onAdd: (name: string, quantity: string | null, category: Category) => void;
+  onAdd: (name: string, quantity: string | null, category: Category, photo?: File) => void;
   onToggle: (id: string) => void;
   onUpdate: (id: string, patch: ItemUpdate) => void;
   onDelete: (id: string) => void;
@@ -32,9 +32,11 @@ export interface ListViewProps {
   onDeleteList: () => void;
   /** Klucz zdjęcia → adres obrazka. Bez tej funkcji zdjęcia są ukryte. */
   photoUrl?: (key: string) => string;
-  onPhoto?: (id: string, file: File) => Promise<unknown>;
+  onPhoto?: (id: string, file: File) => void;
   onRemovePhoto?: (id: string) => void;
   onClearChecked?: () => void;
+  /** Id produktów, do których właśnie wysyłamy zdjęcie. */
+  uploading?: string[];
   /** Storybook: od razu otwarty arkusz udostępniania. */
   initialShareOpen?: boolean;
 }
@@ -69,6 +71,7 @@ export function ListView(props: ListViewProps) {
       photoSrc={item.photo && props.photoUrl ? props.photoUrl(item.photo) : null}
       onPhoto={props.onPhoto}
       onRemovePhoto={props.onRemovePhoto}
+      uploading={props.uploading?.includes(item.id)}
     />
   );
 
@@ -156,7 +159,8 @@ export function ListView(props: ListViewProps) {
 
       <div className="dock">
         {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
-        <AddItemForm onAdd={props.onAdd} />
+        {/* Bez photoUrl zdjęcia są wyłączone (np. w części stories), więc nie ma też aparatu. */}
+        <AddItemForm onAdd={props.onAdd} allowPhoto={Boolean(props.photoUrl)} />
       </div>
 
       <LiveToasts notices={notices} onDismiss={onDismissNotice} />

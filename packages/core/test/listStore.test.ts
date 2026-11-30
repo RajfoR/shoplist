@@ -326,6 +326,50 @@ describe("ListStore — zdjęcia i czyszczenie koszyka", () => {
     expect(store.getState().list!.items[0]!.photo).toBe("k.jpg");
   });
 
+  test("zdjęcie: w trakcie wysyłania id produktu jest w `uploading`", async () => {
+    const { store, api } = await started();
+    const response = deferred<ReturnType<typeof item>>();
+    api.uploadPhoto.mockReturnValue(response.promise);
+
+    const done = store.setPhoto("a", new Blob(["x"]));
+    expect(store.getState().uploading).toEqual(["a"]);
+    response.resolve(item("a", { photo: "k.jpg", version: 2 }));
+    await done;
+    expect(store.getState().uploading).toEqual([]);
+  });
+
+  test("dodanie ze zdjęciem: najpierw produkt, potem zdjęcie (ta sama kolejka)", async () => {
+    const { store, api } = await started([]);
+    const created = deferred<ReturnType<typeof item>>();
+    api.addItem.mockReturnValue(created.promise);
+    api.uploadPhoto.mockResolvedValue(item("new-1", { name: "Jogurt", photo: "k.jpg", version: 2 }));
+
+    const photo = new Blob(["x"]);
+    const done = store.addItem("Jogurt", null, undefined, photo);
+    expect(ids(store)).toEqual(["new-1"]); // produkt widać od razu
+    expect(store.getState().uploading).toEqual(["new-1"]); // miniatura „wysyłam”
+    await flush();
+    expect(api.uploadPhoto).not.toHaveBeenCalled(); // czeka, aż serwer utworzy produkt
+
+    created.resolve(item("new-1", { name: "Jogurt" }));
+    await expect(done).resolves.toBe(true);
+    await flush();
+    expect(api.uploadPhoto).toHaveBeenCalledWith("new-1", photo);
+    expect(store.getState().list!.items[0]!.photo).toBe("k.jpg");
+    expect(store.getState().uploading).toEqual([]);
+  });
+
+  test("dodanie ze zdjęciem: gdy produkt się nie zapisał, zdjęcia nie wysyłamy", async () => {
+    const { store, api } = await started([]);
+    api.addItem.mockRejectedValue(new ApiError(422, null));
+
+    await expect(store.addItem("Jogurt", null, undefined, new Blob(["x"]))).resolves.toBe(false);
+    await flush();
+    expect(ids(store)).toEqual([]);
+    expect(api.uploadPhoto).not.toHaveBeenCalled();
+    expect(store.getState().uploading).toEqual([]);
+  });
+
   test("zdjęcie: błąd serwera trafia do error", async () => {
     const { store, api } = await started();
     api.uploadPhoto.mockRejectedValue(new ApiError(422, null));
