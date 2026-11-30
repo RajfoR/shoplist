@@ -2,6 +2,7 @@ import { useAuth, useList } from "@shoplist/core";
 import { useEffect } from "react";
 
 import { ListView } from "../components/ListView";
+import { ListSkeleton } from "../components/Skeleton";
 import { describeError } from "../lib/errors";
 import { Link, paths } from "../lib/router";
 
@@ -25,12 +26,13 @@ export function ListScreen({ listId }: { listId: string }) {
     };
   }, [list.list]);
 
-  if (list.status === "loading" || (list.status === "error" && !list.list)) {
+  if (list.status === "loading") return <ListSkeleton />;
+  if (list.status === "error" && !list.list) {
     return (
       <StatusPage
-        title={list.status === "loading" ? "Wczytuję listę…" : "Nie udało się wczytać listy"}
-        body={list.status === "error" ? "Sprawdź połączenie. Spróbuję ponownie, gdy wróci." : undefined}
-        action={list.status === "error" ? { label: "Spróbuj teraz", onClick: () => void list.resync() } : undefined}
+        title="Nie udało się wczytać listy"
+        body="Sprawdź połączenie. Spróbuję ponownie, gdy wróci."
+        action={{ label: "Spróbuj teraz", onClick: () => void list.resync() }}
       />
     );
   }
@@ -65,6 +67,10 @@ export function ListScreen({ listId }: { listId: string }) {
       onDelete={(id) => void list.deleteItem(id)}
       onRename={(name) => void list.renameList(name)}
       onDeleteList={() => void list.deleteList()}
+      photoUrl={list.photoUrl}
+      onPhoto={(id, file) => list.setPhoto(id, file)}
+      onRemovePhoto={(id) => void list.removePhoto(id)}
+      onClearChecked={() => void list.clearChecked()}
     />
   );
 }

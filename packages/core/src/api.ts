@@ -35,7 +35,15 @@ export interface ApiOptions {
   fetch?: typeof fetch;
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Plik zdjęcia: Blob/File w przeglądarce, {uri, name, type} w React Native. */
+export type PhotoFile = Blob | { uri: string; name: string; type: string };
+
+/** Adres zdjęcia produktu na serwerze. */
+export function photoUrl(apiUrl: string, key: string): string {
+  return `${apiUrl}/photos/${encodeURIComponent(key)}`;
+}
 
 export function createApi(opts: ApiOptions) {
   const doFetch: typeof fetch = opts.fetch ?? ((...args) => fetch(...args));
@@ -44,14 +52,17 @@ export function createApi(opts: ApiOptions) {
     const token = opts.getToken();
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    // FormData (plik) wysyłamy bez Content-Type: fetch sam ustawi multipart/form-data
+    // razem z „boundary”, czyli separatorem części formularza.
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
     let res: Response;
     try {
       res = await doFetch(opts.baseUrl + path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       });
     } catch (err) {
       throw new NetworkError(err);
@@ -90,6 +101,15 @@ export function createApi(opts: ApiOptions) {
     updateItem: (itemId: string, patch: ItemUpdate) =>
       request<Item>("PATCH", `/items/${id(itemId)}`, patch),
     deleteItem: (itemId: string) => request<void>("DELETE", `/items/${id(itemId)}`),
+    uploadPhoto: (itemId: string, file: PhotoFile) => {
+      const form = new FormData();
+      // React Native przyjmuje {uri, name, type} zamiast Bloba (plik z aparatu na dysku).
+      form.append("file", file as Blob);
+      return request<Item>("PUT", `/items/${id(itemId)}/photo`, form);
+    },
+    removePhoto: (itemId: string) => request<Item>("DELETE", `/items/${id(itemId)}/photo`),
+    clearChecked: (listId: string) =>
+      request<{ deleted: string[] }>("POST", `/lists/${id(listId)}/clear-checked`),
   };
 }
 

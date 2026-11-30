@@ -1,4 +1,4 @@
-import type { Category, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
+import type { Category, Item, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
 import { groupByCategory, type ConnectionStatus, type Notice } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
@@ -30,6 +30,11 @@ export interface ListViewProps {
   onDelete: (id: string) => void;
   onRename: (name: string) => void;
   onDeleteList: () => void;
+  /** Klucz zdjęcia → adres obrazka. Bez tej funkcji zdjęcia są ukryte. */
+  photoUrl?: (key: string) => string;
+  onPhoto?: (id: string, file: File) => Promise<unknown>;
+  onRemovePhoto?: (id: string) => void;
+  onClearChecked?: () => void;
   /** Storybook: od razu otwarty arkusz udostępniania. */
   initialShareOpen?: boolean;
 }
@@ -47,7 +52,32 @@ export function ListView(props: ListViewProps) {
   const toBuy = groupByCategory(list.items.filter((i) => !i.checked));
   const inCart = list.items.filter((i) => i.checked);
   const isOwner = list.owner_id === currentUserId;
-  const rowProps = { onToggle: props.onToggle, onUpdate: props.onUpdate, onDelete: props.onDelete };
+  // „Kto dodał” ma sens tylko na wspólnej liście, i tylko przy produktach innych osób:
+  // własne kółko przy każdym produkcie byłoby szumem.
+  const members = new Map(list.members.map((m) => [m.id, m]));
+  const showAuthors = list.members.length > 1;
+  const row = (item: Item) => (
+    <ItemRow
+      key={item.id}
+      item={item}
+      onToggle={props.onToggle}
+      onUpdate={props.onUpdate}
+      onDelete={props.onDelete}
+      author={
+        showAuthors && item.created_by && item.created_by !== currentUserId ? members.get(item.created_by) : undefined
+      }
+      photoSrc={item.photo && props.photoUrl ? props.photoUrl(item.photo) : null}
+      onPhoto={props.onPhoto}
+      onRemovePhoto={props.onRemovePhoto}
+    />
+  );
+
+  const clearChecked = () => {
+    const n = inCart.length;
+    if (window.confirm(`Usunąć ${n} ${n === 1 ? "kupiony produkt" : "kupione produkty"} z listy u wszystkich?`)) {
+      props.onClearChecked?.();
+    }
+  };
 
   return (
     <main className="page page--list">
@@ -71,7 +101,16 @@ export function ListView(props: ListViewProps) {
 
       <section className="sheet" aria-label="Produkty">
         {list.items.length === 0 ? (
-          <p className="sheet__empty">Lista jest pusta. Wpisz pierwszą rzecz w polu na dole ekranu.</p>
+          <div className="sheet__empty sheet__empty--big">
+            <span className="sheet__empty-icon" aria-hidden>
+              🛒
+            </span>
+            <p>
+              <strong>Lista jest pusta.</strong>
+              <br />
+              Wpisz pierwszą rzecz w polu na dole ekranu albo wyślij link znajomym.
+            </p>
+          </div>
         ) : (
           <>
             {toBuy.length > 0 ? (
@@ -80,11 +119,7 @@ export function ListView(props: ListViewProps) {
                   <h2 className="sheet__section sheet__section--category">
                     <span aria-hidden>{category.emoji}</span> {category.label}
                   </h2>
-                  <ul className="items">
-                    {items.map((item) => (
-                      <ItemRow key={item.id} item={item} {...rowProps} />
-                    ))}
-                  </ul>
+                  <ul className="items">{items.map(row)}</ul>
                 </section>
               ))
             ) : (
@@ -92,12 +127,15 @@ export function ListView(props: ListViewProps) {
             )}
             {inCart.length > 0 && (
               <>
-                <h2 className="sheet__section">W koszyku: {inCart.length}</h2>
-                <ul className="items">
-                  {inCart.map((item) => (
-                    <ItemRow key={item.id} item={item} {...rowProps} />
-                  ))}
-                </ul>
+                <div className="sheet__section-row">
+                  <h2 className="sheet__section">W koszyku: {inCart.length}</h2>
+                  {props.onClearChecked && (
+                    <button type="button" className="text-button" onClick={clearChecked}>
+                      Wyczyść kupione
+                    </button>
+                  )}
+                </div>
+                <ul className="items">{inCart.map(row)}</ul>
               </>
             )}
           </>

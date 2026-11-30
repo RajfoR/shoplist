@@ -2,6 +2,7 @@ import type { ShoppingList } from "@shoplist/api-client";
 import { useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
+import { ListsSkeleton } from "./Skeleton";
 
 export interface ListsViewProps {
   userName: string;
@@ -104,9 +105,7 @@ export function ListsView(props: ListsViewProps) {
           )}
         </div>
       ) : loading && lists.length === 0 ? (
-        <p className="muted" aria-busy="true">
-          Wczytuję listy…
-        </p>
+        <ListsSkeleton />
       ) : lists.length === 0 ? (
         <div className="empty">
           <p className="empty__title">Nie masz jeszcze żadnej listy.</p>

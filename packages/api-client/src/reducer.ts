@@ -23,6 +23,10 @@ export function applyEvent(state: ListDetail, event: ListEvent): ListDetail | nu
       return { ...state, items: upsertItem(state.items, event.data) };
     case "item.deleted":
       return { ...state, items: state.items.filter((i) => i.id !== event.data.id) };
+    case "items.cleared": {
+      const removed = new Set(event.data.ids);
+      return { ...state, items: state.items.filter((i) => !removed.has(i.id)) };
+    }
     case "list.updated":
       return { ...state, ...event.data };
     case "list.deleted":

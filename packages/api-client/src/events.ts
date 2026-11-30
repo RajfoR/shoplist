@@ -18,7 +18,9 @@ export type ListEvent =
   | Envelope<"member.joined", User>
   // Obecność: kto ma teraz otwartą listę (tylko w pamięci serwera, nie w bazie).
   | Envelope<"presence.joined", User>
-  | Envelope<"presence.left", User>;
+  | Envelope<"presence.left", User>
+  // „Wyczyść kupione”: jedna zmiana zamiast N razy item.deleted.
+  | Envelope<"items.cleared", { ids: string[] }>;
 
 export type ServerMessage =
   // `online` opcjonalne: starszy serwer go nie wysyła, wtedy traktujemy jak pustą listę.

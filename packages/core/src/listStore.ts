@@ -14,7 +14,7 @@ import {
   type User,
 } from "@shoplist/api-client";
 
-import { ApiError, NetworkError, type Api } from "./api";
+import { ApiError, NetworkError, type Api, type PhotoFile } from "./api";
 import { guessCategory } from "./categories";
 import { applyPresence, describeEvent, MAX_NOTICES, type Notice } from "./live";
 import {
@@ -162,6 +162,7 @@ export class ListStore {
   private handleEvent(event: ListEvent): void {
     if (this.snapshotsInFlight > 0) this.buffered.push(event);
     if (event.type === "item.deleted") this.tombstones.add(event.data.id);
+    if (event.type === "items.cleared") event.data.ids.forEach((id) => this.tombstones.add(id));
     if (this.isTombstoned(event)) return;
     this.announce(event); // przed applyEvent: potrzebny stan sprzed zmiany
     const online = applyPresence(this.state.online, event);
@@ -202,6 +203,7 @@ export class ListStore {
       name: trimmed,
       quantity: quantity?.trim() || null,
       category: category ?? guessCategory(trimmed),
+      photo: null,
       checked: false,
       version: UNCONFIRMED_VERSION,
       created_by: this.deps.userId,
@@ -254,6 +256,59 @@ export class ListStore {
     const item = this.findItem(itemId);
     if (!item) return Promise.resolve(false);
     return this.updateItem(itemId, { checked: !item.checked });
+  };
+
+  /**
+   * Zdjęcie przy produkcie. Bez optimistic update: miniaturę pokazujemy dopiero, gdy
+   * serwer przetworzy obraz (zmniejszenie, usunięcie EXIF) i nada mu adres.
+   */
+  setPhoto = (itemId: string, file: PhotoFile): Promise<boolean> => {
+    if (!this.findItem(itemId)) return Promise.resolve(false);
+    return this.enqueue(itemId, async () => {
+      try {
+        this.applyServerItem(await this.deps.api.uploadPhoto(itemId, file));
+        return true;
+      } catch (err) {
+        this.fail(err);
+        return false;
+      }
+    });
+  };
+
+  removePhoto = (itemId: string): Promise<boolean> => {
+    const previous = this.findItem(itemId);
+    if (!previous) return Promise.resolve(false);
+    this.updateList((l) => ({ ...l, items: l.items.map((i) => (i.id === itemId ? { ...i, photo: null } : i)) }));
+    return this.enqueue(itemId, async () => {
+      try {
+        this.applyServerItem(await this.deps.api.removePhoto(itemId));
+        return true;
+      } catch (err) {
+        this.updateList((l) => rollbackUpdate(l, previous));
+        this.fail(err);
+        return false;
+      }
+    });
+  };
+
+  /** „Wyczyść kupione”: odhaczone znikają od razu, a przy błędzie wracają. */
+  clearChecked = async (): Promise<boolean> => {
+    const list = this.state.list;
+    if (!list) return false;
+    const removed = list.items.filter((i) => i.checked);
+    if (removed.length === 0) return true;
+    removed.forEach((i) => this.tombstones.add(i.id));
+    const ids = new Set(removed.map((i) => i.id));
+    this.updateList((l) => ({ ...l, items: l.items.filter((i) => !ids.has(i.id)) }));
+    try {
+      await this.deps.api.clearChecked(list.id);
+      return true;
+    } catch (err) {
+      removed.forEach((i) => this.tombstones.delete(i.id));
+      this.updateList((l) => removed.reduce(rollbackDelete, l));
+      this.fail(err);
+      return false;
+    }
   };
 
   deleteItem = (itemId: string): Promise<boolean> => {

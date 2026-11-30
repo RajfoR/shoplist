@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/clear-checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Checked
+         * @description „Wyczyść kupione”: usuwa wszystkie odhaczone produkty jednym zapytaniem.
+         */
+        post: operations["clear_checked_lists__list_id__clear_checked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/items/{item_id}": {
         parameters: {
             query?: never;
@@ -176,6 +196,24 @@ export interface paths {
         head?: never;
         /** Update Item */
         patch: operations["update_item_items__item_id__patch"];
+        trace?: never;
+    };
+    "/items/{item_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Photo */
+        put: operations["upload_photo_items__item_id__photo_put"];
+        post?: never;
+        /** Remove Photo */
+        delete: operations["remove_photo_items__item_id__photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/health": {
@@ -199,6 +237,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_photo_items__item_id__photo_put */
+        Body_upload_photo_items__item_id__photo_put: {
+            /** File */
+            file: string;
+        };
+        /**
+         * ClearedOut
+         * @description Wynik „Wyczyść kupione”: id usuniętych produktów.
+         */
+        ClearedOut: {
+            /** Deleted */
+            deleted: string[];
+        };
         /** GuestIn */
         GuestIn: {
             /** Display Name */
@@ -245,6 +296,8 @@ export interface components {
              * @enum {string}
              */
             category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            /** Photo */
+            photo: string | null;
             /** Checked */
             checked: boolean;
             /** Version */
@@ -805,6 +858,37 @@ export interface operations {
             };
         };
     };
+    clear_checked_lists__list_id__clear_checked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_item_items__item_id__delete: {
         parameters: {
             query?: never;
@@ -848,6 +932,72 @@ export interface operations {
                 "application/json": components["schemas"]["ItemUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_photo_items__item_id__photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_photo_items__item_id__photo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_items__item_id__photo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

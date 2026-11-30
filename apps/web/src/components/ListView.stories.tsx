@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { ANIA, groceries, KUBA, listDetail, ME } from "../fixtures";
+import { ANIA, fakePhotoUrl, groceries, groceriesWithPhotos, KUBA, listDetail, ME } from "../fixtures";
 import { ListView } from "./ListView";
 
 const meta = {
@@ -20,6 +20,9 @@ const meta = {
     onDeleteList: fn(),
     onDismissError: fn(),
     onDismissNotice: fn(),
+    onClearChecked: fn(),
+    onRemovePhoto: fn(),
+    onPhoto: fn(async () => undefined),
   },
 } satisfies Meta<typeof ListView>;
 
@@ -56,3 +59,9 @@ export const ZInnymiOnline: Story = {
 };
 
 export const Zaproszenie: Story = { name: "Zaproszenie z kodem QR", args: { initialShareOpen: true } };
+
+/** Wspólna lista: kółka „kto dodał” i miniatury zdjęć. Kliknij miniaturę, żeby powiększyć. */
+export const ZeZdjeciami: Story = {
+  name: "Ze zdjęciami i autorami",
+  args: { list: listDetail(groceriesWithPhotos()), photoUrl: fakePhotoUrl },
+};
