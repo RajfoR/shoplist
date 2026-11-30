@@ -117,9 +117,12 @@ jobs:
           # platforms: linux/arm64
 
   deploy:
-    # Deploy tylko z zielonego main: wszystkie joby CI muszą przejść.
+    # Deploy na własny VPS (deploy/README.md). Tylko z zielonego main.
+    # Włączany zmienną repozytorium DEPLOY_ENABLED=true (Settings → Secrets and variables →
+    # Actions → Variables). Bez niej job jest pominięty, a nie czerwony. Obecna produkcja
+    # to Render (render.yaml): wdraża sam, gdy checki tego workflow przejdą (checksPass).
     needs: [backend, frontend, images]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     permissions:
       contents: read
       packages: read

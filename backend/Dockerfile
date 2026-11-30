@@ -17,9 +17,6 @@ COPY --from=builder /install /usr/local
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
-# Katalog na zdjęcia produktów, własność użytkownika aplikacji (nie roota). W compose
-# montujemy tu wolumen: Docker przy pierwszym użyciu kopiuje te uprawnienia do wolumenu.
-RUN mkdir -p /app/data/photos && chown -R 10001 /app/data
 USER 10001
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \

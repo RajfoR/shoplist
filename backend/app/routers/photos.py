@@ -1,14 +1,14 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile, status
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.access import get_item_for_member, not_found
 from app.auth import current_user
 from app.db import get_session
-from app.models import Item, User
-from app.photos import MAX_UPLOAD_BYTES, InvalidPhoto, delete_photo, photo_path, save_photo
+from app.models import Item, Photo, User
+from app.photos import MAX_UPLOAD_BYTES, InvalidPhoto, new_key, process_photo, valid_key
 from app.ratelimit import PHOTO_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.routers.lists import touch_list
@@ -43,20 +43,24 @@ async def upload_photo(
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Zdjęcie jest za duże (max 10 MB)")
     try:
-        key = await save_photo(data)
+        jpeg = await process_photo(data)
     except InvalidPhoto:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "To nie jest zdjęcie (JPEG, PNG, WebP…)"
         ) from None
 
-    old_key, item.photo = item.photo, key
-    try:
-        out = await _publish_update(session, item, user)
-    except Exception:
-        delete_photo(key)  # zapis w bazie się nie udał: nie zostawiamy osieroconego pliku
-        raise
-    delete_photo(old_key)  # stare zdjęcie usuwamy dopiero po udanym zapisie nowego
-    return out
+    # Nowe zdjęcie, usunięcie starego i zmiana produktu w jednej transakcji:
+    # albo wszystko się zapisze, albo nic (nie ma osieroconych zdjęć).
+    key = new_key()
+    session.add(Photo(key=key, item_id=item.id, data=jpeg))
+    await _drop_photo(session, item.photo)
+    item.photo = key
+    return await _publish_update(session, item, user)
+
+
+async def _drop_photo(session: AsyncSession, key: str | None) -> None:
+    if key:
+        await session.execute(delete(Photo).where(Photo.key == key))
 
 
 @router.delete("/items/{item_id}/photo", response_model=ItemOut)
@@ -66,23 +70,24 @@ async def remove_photo(
     session: AsyncSession = Depends(get_session),
 ) -> ItemOut:
     item = await get_item_for_member(session, item_id, user.id)
-    old_key, item.photo = item.photo, None
-    out = await _publish_update(session, item, user)
-    delete_photo(old_key)
-    return out
+    await _drop_photo(session, item.photo)
+    item.photo = None
+    return await _publish_update(session, item, user)
 
 
 @router.get("/photos/{key}", include_in_schema=False)
-async def get_photo(key: str) -> FileResponse:
+async def get_photo(key: str, session: AsyncSession = Depends(get_session)) -> Response:
     # Bez logowania: <img src> nie wyśle nagłówka Authorization. Chroni nas to, że adresu
     # nie da się zgadnąć (128 losowych bitów), tak jak link zaproszenia do listy.
-    path = photo_path(key)
-    if path is None or not path.is_file():
+    if not valid_key(key):
         raise not_found()
-    return FileResponse(
-        path,
+    data = await session.scalar(select(Photo.data).where(Photo.key == key))
+    if data is None:
+        raise not_found()
+    return Response(
+        data,
         media_type="image/jpeg",
-        # Nazwa pliku jest unikalna i nigdy się nie zmienia, więc przeglądarka może go
-        # trzymać w pamięci podręcznej „na zawsze”.
+        # Klucz jest unikalny, a zdjęcie pod nim nigdy się nie zmienia (nowe = nowy klucz),
+        # więc przeglądarka może je trzymać w pamięci podręcznej „na zawsze”.
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )

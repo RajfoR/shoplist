@@ -22,8 +22,6 @@ services:
       DATABASE_URL: postgresql+asyncpg://shoplist:shoplist@db:5432/shoplist
       JWT_SECRET: ${JWT_SECRET:?Ustaw JWT_SECRET w pliku .env}
       CORS_ORIGINS: '["http://localhost:5173","http://localhost:8081"]'
-    volumes:
-      - photos:/app/data/photos
     depends_on:
       db:
         condition: service_healthy
@@ -32,4 +30,3 @@ services:
 
 volumes:
   pgdata:
-  photos:

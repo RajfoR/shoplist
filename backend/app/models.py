@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.categories import CATEGORIES, DEFAULT_CATEGORY
@@ -81,7 +81,7 @@ class Item(Base):
     category: Mapped[str] = mapped_column(
         String(20), default=DEFAULT_CATEGORY, server_default=DEFAULT_CATEGORY
     )
-    # Klucz (nazwa pliku) zdjęcia w katalogu photos_dir, np. "3f2a…c9.jpg". Bez zdjęcia: NULL.
+    # Klucz zdjęcia z tabeli photos, np. "3f2a…c9.jpg". Bez zdjęcia: NULL.
     photo: Mapped[str | None] = mapped_column(String(40))
     checked: Mapped[bool] = mapped_column(default=False)
     version: Mapped[int] = mapped_column(default=1)
@@ -90,3 +90,23 @@ class Item(Base):
     )
     created_at: Mapped[datetime] = created_col()
     updated_at: Mapped[datetime] = updated_col()
+
+
+class Photo(Base):
+    """Przetworzone zdjęcie produktu (JPEG ~100–200 KB) trzymane w bazie.
+
+    W bazie, a nie na dysku serwera: na hostingu typu Render dysk kontenera jest ulotny
+    (znika przy restarcie), a baza (Neon) jest trwała. Przy okazji zapis zdjęcia i zmiana
+    produktu dzieją się w jednej transakcji.
+    """
+
+    __tablename__ = "photos"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    # CASCADE: usunięcie produktu (także „Wyczyść kupione” i usunięcie listy) usuwa
+    # jego zdjęcia w bazie. Nie trzeba pamiętać o sprzątaniu w każdym endpoincie.
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("items.id", ondelete="CASCADE"), index=True
+    )
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = created_col()

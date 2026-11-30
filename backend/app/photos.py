@@ -1,4 +1,4 @@
-"""Zdjęcia przy produktach: weryfikacja, zmniejszenie i zapis na dysku.
+"""Zdjęcia przy produktach: weryfikacja i zmniejszenie. Same bajty trzymamy w bazie (tabela photos).
 
 Każde zdjęcie przechodzi przez Pillow i jest zapisywane od nowa jako JPEG. Dzięki temu:
 - odrzucamy pliki, które tylko udają obrazek (sprawdzamy zawartość, nie rozszerzenie),
@@ -10,30 +10,21 @@ import asyncio
 import io
 import re
 import secrets
-from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-
-from app.config import settings
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB: z zapasem na zdjęcie z dobrego aparatu
 MAX_PIXELS = 50_000_000  # ochrona przed „bombą dekompresyjną” (mały plik, gigantyczny obraz)
 MAX_SIDE = 1280  # dłuższy bok po zmniejszeniu: ostre na telefonie i na projektorze
 JPEG_QUALITY = 80
 
-# Nazwa pliku: 32 losowe znaki hex + .jpg. Tylko taki kształt wpuszczamy przy odczycie,
-# więc „../../etc/passwd” nie ma szans (ochrona przed path traversal).
+# Klucz: 32 losowe znaki hex + .jpg. Tylko taki kształt wpuszczamy przy odczycie:
+# śmieci (np. „../../etc/passwd”) odrzucamy bez pytania bazy.
 KEY_PATTERN = re.compile(r"^[0-9a-f]{32}\.jpg$")
 
 
 class InvalidPhoto(ValueError):
     """Plik nie jest obsługiwanym obrazkiem albo jest za duży w pikselach."""
-
-
-def photos_dir() -> Path:
-    path = Path(settings.photos_dir)
-    path.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 def _process(data: bytes) -> bytes:
@@ -57,21 +48,17 @@ def _process(data: bytes) -> bytes:
     return out.getvalue()
 
 
-async def save_photo(data: bytes) -> str:
-    """Przetwarza i zapisuje zdjęcie. Zwraca klucz (nazwę pliku)."""
+async def process_photo(data: bytes) -> bytes:
+    """Weryfikuje i przetwarza zdjęcie. Zwraca gotowy JPEG (bez EXIF, max 1280 px)."""
     # Dekodowanie i kompresja obrazka to ciężka praca procesora: w osobnym wątku,
     # żeby nie zatrzymać pętli zdarzeń (WebSocketów innych osób).
-    jpeg = await asyncio.to_thread(_process, data)
-    key = f"{secrets.token_hex(16)}.jpg"
-    await asyncio.to_thread((photos_dir() / key).write_bytes, jpeg)
-    return key
+    return await asyncio.to_thread(_process, data)
 
 
-def photo_path(key: str) -> Path | None:
-    """Ścieżka do zdjęcia albo None, gdy klucz ma zły kształt."""
-    return photos_dir() / key if KEY_PATTERN.fullmatch(key) else None
+def new_key() -> str:
+    """Losowy, niezgadywalny klucz zdjęcia (128 bitów), np. "3f2a…c9.jpg"."""
+    return f"{secrets.token_hex(16)}.jpg"
 
 
-def delete_photo(key: str | None) -> None:
-    if key and (path := photo_path(key)):
-        path.unlink(missing_ok=True)
+def valid_key(key: str) -> bool:
+    return KEY_PATTERN.fullmatch(key) is not None

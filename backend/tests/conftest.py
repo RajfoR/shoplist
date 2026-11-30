@@ -20,9 +20,7 @@ from app.ratelimit import limiter  # noqa: E402
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    # Każdy test ma własny, pusty katalog na zdjęcia (tmp_path sprząta pytest).
-    monkeypatch.setattr(settings, "photos_dir", str(tmp_path / "photos"))
+def client():
     # NullPool: TestClient uruchamia aplikację we własnej pętli zdarzeń, więc nie
     # chcemy, żeby połączenia asyncpg z jednej pętli trafiły do puli innej.
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
