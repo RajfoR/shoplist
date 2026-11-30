@@ -47,8 +47,24 @@ export function ListScreen({ route, navigation }: Props) {
 
   // Cała logika: snapshot, WebSocket, optimistic update, rollback.
   const {
-    list, status, connection, error, clearError, resync, online, notices, dismissNotice,
-    addItem, toggleItem, updateItem, deleteItem, deleteList,
+    list,
+    status,
+    connection,
+    error,
+    clearError,
+    resync,
+    online,
+    notices,
+    dismissNotice,
+    addItem,
+    toggleItem,
+    updateItem,
+    deleteItem,
+    deleteList,
+    setPhoto,
+    removePhoto,
+    clearChecked,
+    photoUrl,
   } = useList(listId);
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -124,6 +140,18 @@ export function ListScreen({ route, navigation }: Props) {
   ];
 
   const isOwner = list.owner_id === user.id;
+  // „Kto dodał”: tylko cudze produkty i tylko na wspólnej liście (jak na webie).
+  const members = new Map(list.members.map((m) => [m.id, m]));
+  const authorOf = (createdBy: string | null) =>
+    list.members.length > 1 && createdBy && createdBy !== user.id ? members.get(createdBy) : undefined;
+
+  const confirmClear = () => {
+    const n = inCart.length;
+    Alert.alert("Wyczyścić kupione?", `${n} ${n === 1 ? "produkt zniknie" : "produkty znikną"} z listy u wszystkich.`, [
+      { text: "Anuluj", style: "cancel" },
+      { text: "Wyczyść", style: "destructive", onPress: () => void clearChecked() },
+    ]);
+  };
   const confirmDelete = () =>
     Alert.alert("Usunąć listę?", `„${list.name}” zniknie u wszystkich osób.`, [
       { text: "Anuluj", style: "cancel" },
@@ -149,11 +177,16 @@ export function ListScreen({ route, navigation }: Props) {
             <Members members={list.members} online={online} currentUserId={user.id} />
           </View>
         }
-        renderSectionHeader={({ section }) =>
-          section.title ? (
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionRow}>
             <Text style={[styles.sectionTitle, { color: c.muted }]}>{section.title}</Text>
-          ) : null
-        }
+            {section.key === "inCart" && (
+              <Pressable onPress={confirmClear} hitSlop={8} accessibilityRole="button">
+                <Text style={[styles.clear, { color: c.muted }]}>Wyczyść kupione</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         renderItem={({ item }) => (
           <View style={{ backgroundColor: c.paper }}>
             <ItemRow
@@ -161,12 +194,17 @@ export function ListScreen({ route, navigation }: Props) {
               onToggle={(id) => void toggleItem(id)}
               onUpdate={(id, patch) => void updateItem(id, patch)}
               onDelete={(id) => void deleteItem(id)}
+              author={authorOf(item.created_by)}
+              photoUri={item.photo ? photoUrl(item.photo) : null}
+              // React Native wysyła plik z dysku jako {uri, name, type} w FormData.
+              onPhoto={(id, uri) => setPhoto(id, { uri, name: "photo.jpg", type: "image/jpeg" })}
+              onRemovePhoto={(id) => void removePhoto(id)}
             />
           </View>
         )}
         ListEmptyComponent={
           <Text style={[styles.empty, { color: c.muted }]}>
-            Lista jest pusta. Wpisz pierwszą rzecz w polu na dole ekranu.
+            🛒 Lista jest pusta. Wpisz pierwszą rzecz w polu na dole ekranu albo zeskanuj kod produktu.
           </Text>
         }
         ListFooterComponent={
@@ -187,11 +225,7 @@ export function ListScreen({ route, navigation }: Props) {
 
       <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12), borderColor: c.line }]}>
         {error && (
-          <Pressable
-            onPress={clearError}
-            accessibilityRole="alert"
-            style={[styles.toast, { backgroundColor: c.ink }]}
-          >
+          <Pressable onPress={clearError} accessibilityRole="alert" style={[styles.toast, { backgroundColor: c.ink }]}>
             <Text style={[styles.toastText, { color: c.paper }]}>{describeError(error)}</Text>
           </Pressable>
         )}
@@ -387,6 +421,8 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 14, fontWeight: "600" },
   live: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 9, height: 9, borderRadius: 5 },
+  sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingRight: 18 },
+  clear: { fontSize: 14, fontWeight: "700" },
   sectionTitle: { fontSize: 14, fontWeight: "700", paddingHorizontal: 18, paddingTop: 20, paddingBottom: 6 },
   empty: { paddingHorizontal: 18, paddingVertical: 32, fontSize: 16 },
   footer: { alignItems: "center", gap: 18, paddingTop: 20 },
@@ -396,11 +432,24 @@ const styles = StyleSheet.create({
   toast: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 },
   toastText: { fontWeight: "600" },
   addRow: { flexDirection: "row", gap: 8 },
-  scanButton: { width: 48, minHeight: 48, borderWidth: 1.5, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  scanButton: {
+    width: 48,
+    minHeight: 48,
+    borderWidth: 1.5,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
   field: { minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   qty: { width: 64 },
-  addButton: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, justifyContent: "center", alignItems: "center" },
+  addButton: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   addButtonText: { fontSize: 16, fontWeight: "700" },
   addSquare: { width: 48, paddingHorizontal: 0 },
   plus: { fontSize: 28, fontWeight: "500", lineHeight: 30 },
