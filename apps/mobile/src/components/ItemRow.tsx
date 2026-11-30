@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   editor: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   editorFields: { flexDirection: "row", gap: 8 },
   field: { minHeight: 46, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  fieldName: { flex: 1 },
+  fieldName: { flex: 1, minWidth: 0 },
   fieldQty: { width: 88 },
   editorActions: { flexDirection: "row", alignItems: "center", gap: 18 },
   action: { fontSize: 16, fontWeight: "600" },

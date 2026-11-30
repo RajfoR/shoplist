@@ -163,6 +163,10 @@ p {
   border: 0;
 }
 
+.text-button--small {
+  font-size: 0.875rem;
+}
+
 .text-button--danger {
   color: var(--marker);
 }
@@ -197,8 +201,8 @@ p {
 }
 
 .page--list {
-  /* miejsce na przyklejony formularz dodawania */
-  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  /* miejsce na przyklejony formularz dodawania (pigułka kategorii + rząd pól) */
+  padding-bottom: calc(170px + env(safe-area-inset-bottom));
 }
 
 .page--status {
@@ -334,10 +338,11 @@ p {
 
 .segmented__option {
   min-height: 40px;
-  padding: 0 8px;
+  padding: 0 4px;
   color: var(--muted);
   font: inherit;
   font-size: 0.9375rem;
+  white-space: nowrap; /* „Nowe konto” w jednej linii także na 360 px */
   font-weight: 650;
   background: transparent;
   border: 0;
@@ -388,39 +393,83 @@ p {
   margin: 20px 0 24px;
 }
 
+/* Każda lista to karta z tej samej „kartki” co ekran listy: biała, zaokrąglona, z cieniem.
+   Strzałka po prawej mówi „to się otwiera”. */
 .lists {
+  display: grid;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1.5px solid var(--line);
 }
 
 .lists__row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 16px 2px;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 12px 12px 18px;
   color: inherit;
   text-decoration: none;
-  border-bottom: 1.5px solid var(--line);
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease;
 }
 
-.lists__row:hover .lists__name {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.lists__row:hover {
+  transform: translateY(-1px);
+}
+
+.lists__row:active {
+  transform: scale(0.99);
+}
+
+.lists__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
 }
 
 .lists__name {
-  font-size: 1.25rem;
+  overflow: hidden;
+  font-size: 1.125rem;
   font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lists__meta {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+}
+
+.lists__chevron {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+}
+
+/* Pusty stan: ta sama karta co na ekranie listy (ikona, pogrubiony tytuł, podpowiedź). */
+.empty-card {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 28px 20px;
+  text-align: center;
+  background: var(--paper);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow);
+}
+
+.empty-card__icon {
+  margin-bottom: 4px;
+  font-size: 2.25rem;
+}
+
+.empty-card__title {
+  font-size: 1.0625rem;
+  font-weight: 650;
 }
 
 .empty,
@@ -914,6 +963,16 @@ p {
 }
 
 .add-item {
+  display: grid;
+  gap: 8px;
+}
+
+.add-item__tools {
+  display: flex;
+  gap: 8px;
+}
+
+.add-item__row {
   display: flex;
   gap: 8px;
 }
@@ -1033,17 +1092,36 @@ p {
 
 /* Kategoria w formularzu dodawania: widać samo emoji, a przezroczysty <select>
    na wierzchu otwiera systemowy wybierak z pełnymi nazwami. */
-.category-pick {
+/* Pigułka kategorii nad polem dodawania. Pod spodem jest prawdziwy <select>
+   (przezroczysty), więc działa klawiatura, czytnik ekranu i systemowy wybierak. */
+.category-pill {
   position: relative;
-  display: grid;
-  flex: 0 0 44px;
-  place-items: center;
-  width: 44px;
-  padding: 0;
-  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
 }
 
-.category-pick__select {
+.category-pill__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-pill__chevron {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.category-pill__select {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1051,7 +1129,11 @@ p {
   cursor: pointer;
 }
 
-.category-pick:focus-within {
+.category-pill:has(select:disabled) {
+  opacity: 0.5;
+}
+
+.category-pill:focus-within {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }

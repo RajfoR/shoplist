@@ -39,6 +39,12 @@ export const CloseIcon = () => (
   </svg>
 );
 
+export const ChevronIcon = () => (
+  <svg {...base}>
+    <path d="m9 5 7 7-7 7" />
+  </svg>
+);
+
 export const CameraIcon = () => (
   <svg {...base}>
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />

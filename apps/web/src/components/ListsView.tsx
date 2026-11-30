@@ -1,7 +1,9 @@
 import type { ShoppingList } from "@shoplist/api-client";
+import { relativeTime } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
+import { ChevronIcon } from "./Icons";
 import { ListsSkeleton } from "./Skeleton";
 
 export interface ListsViewProps {
@@ -20,17 +22,6 @@ export interface ListsViewProps {
   onRetry?: () => void;
   /** Do testów i Storybooka: stała „teraz”. */
   now?: Date;
-}
-
-const rtf = new Intl.RelativeTimeFormat("pl", { numeric: "auto" });
-
-export function relativeTime(iso: string, now: Date): string {
-  const diffSec = Math.round((new Date(iso).getTime() - now.getTime()) / 1000);
-  const abs = Math.abs(diffSec);
-  if (abs < 60) return "przed chwilą";
-  if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
-  if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
-  return rtf.format(Math.round(diffSec / 86400), "day");
 }
 
 export function ListsView(props: ListsViewProps) {
@@ -107,19 +98,25 @@ export function ListsView(props: ListsViewProps) {
       ) : loading && lists.length === 0 ? (
         <ListsSkeleton />
       ) : lists.length === 0 ? (
-        <div className="empty">
-          <p className="empty__title">Nie masz jeszcze żadnej listy.</p>
-          <p className="muted">
-            Utwórz pierwszą powyżej albo otwórz link czy kod QR, który dostałeś od znajomego.
-          </p>
+        <div className="empty-card">
+          <span className="empty-card__icon" aria-hidden>
+            📝
+          </span>
+          <p className="empty-card__title">Nie masz jeszcze żadnej listy</p>
+          <p className="muted">Utwórz pierwszą powyżej albo otwórz link czy kod QR, który dostałeś od znajomego.</p>
         </div>
       ) : (
         <ul className="lists">
           {lists.map((list) => (
             <li key={list.id}>
               <Link className="lists__row" to={paths.list(list.id)}>
-                <span className="lists__name">{list.name}</span>
-                <span className="lists__meta">zmieniona {relativeTime(list.updated_at, now)}</span>
+                <span className="lists__text">
+                  <span className="lists__name">{list.name}</span>
+                  <span className="lists__meta">zmieniona {relativeTime(list.updated_at, now)}</span>
+                </span>
+                <span className="lists__chevron">
+                  <ChevronIcon />
+                </span>
               </Link>
             </li>
           ))}

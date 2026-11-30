@@ -126,14 +126,23 @@ export function ListView(props: ListViewProps) {
                 </section>
               ))
             ) : (
-              <p className="sheet__empty">Wszystko kupione.</p>
+              <div className="sheet__empty sheet__empty--big">
+                <span className="sheet__empty-icon" aria-hidden>
+                  🎉
+                </span>
+                <p>
+                  <strong>Wszystko kupione!</strong>
+                  <br />
+                  Możesz wyczyścić koszyk albo dopisać coś jeszcze.
+                </p>
+              </div>
             )}
             {inCart.length > 0 && (
               <>
                 <div className="sheet__section-row">
                   <h2 className="sheet__section">W koszyku: {inCart.length}</h2>
                   {props.onClearChecked && (
-                    <button type="button" className="text-button" onClick={clearChecked}>
+                    <button type="button" className="text-button text-button--small" onClick={clearChecked}>
                       Wyczyść kupione
                     </button>
                   )}

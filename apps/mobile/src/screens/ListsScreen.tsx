@@ -1,6 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useAuth, useLists } from "@shoplist/core";
+import { relativeTime, useAuth, useLists } from "@shoplist/core";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -161,21 +161,33 @@ export function ListsScreen({ navigation }: Props) {
               </Pressable>
             </View>
           ) : (
-            <View style={styles.empty}>
-              <Text style={[styles.emptyTitle, { color: c.ink }]}>Nie masz jeszcze żadnej listy.</Text>
-              <Text style={{ color: c.muted }}>Utwórz pierwszą powyżej albo zeskanuj kod QR od znajomego.</Text>
+            // Ta sama karta pustego stanu co na webie: ikona, pogrubiony tytuł, podpowiedź.
+            <View style={[styles.emptyCard, { backgroundColor: c.paper }]}>
+              <Text style={styles.emptyIcon}>📝</Text>
+              <Text style={[styles.emptyTitle, { color: c.ink }]}>Nie masz jeszcze żadnej listy</Text>
+              <Text style={[styles.emptyBody, { color: c.muted }]}>
+                Utwórz pierwszą powyżej albo zeskanuj kod QR od znajomego.
+              </Text>
             </View>
           )
         }
         renderItem={({ item }) => (
+          // Lista jako karta (jak na webie): nazwa, „kiedy zmieniona” i strzałka „otwórz”.
           <Pressable
             onPress={() => navigation.navigate("List", { listId: item.id, name: item.name })}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.row, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+            accessibilityLabel={`${item.name}, zmieniona ${relativeTime(item.updated_at)}`}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: c.paper, transform: [{ scale: pressed ? 0.99 : 1 }] },
+            ]}
           >
-            <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>
-              {item.name}
-            </Text>
+            <View style={styles.rowText}>
+              <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={[styles.rowMeta, { color: c.muted }]}>zmieniona {relativeTime(item.updated_at)}</Text>
+            </View>
             <Text style={[styles.chevron, { color: c.muted }]}>›</Text>
           </Pressable>
         )}
@@ -192,7 +204,7 @@ const styles = StyleSheet.create({
   hello: { fontSize: 15, fontWeight: "600" },
   link: { fontSize: 15, fontWeight: "600" },
   newRow: { flexDirection: "row", gap: 8 },
-  input: { flex: 1, minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
   scanButton: {
@@ -217,12 +229,26 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 60,
-    borderBottomWidth: 1.5,
+    minHeight: 72,
+    marginBottom: 10,
+    paddingVertical: 12,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: 14,
+    // Delikatny cień jak --shadow na webie (Android rysuje go przez elevation).
+    elevation: 1,
+    shadowColor: "#17231d",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
-  rowName: { flex: 1, fontSize: 19, fontWeight: "600" },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
+  rowName: { fontSize: 18, fontWeight: "600" },
+  rowMeta: { fontSize: 13 },
   chevron: { fontSize: 26, marginLeft: 12 },
   empty: { paddingVertical: 32, gap: 8 },
-  emptyTitle: { fontSize: 17, fontWeight: "600" },
+  emptyCard: { alignItems: "center", gap: 4, paddingVertical: 28, paddingHorizontal: 20, borderRadius: 18 },
+  emptyIcon: { fontSize: 36, marginBottom: 4 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", textAlign: "center" },
+  emptyBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
 });
