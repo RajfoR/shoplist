@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Pressable,
   SectionList,
@@ -23,7 +24,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CategoryPicker } from "../components/CategoryPicker";
+import { AddItemForm } from "../components/AddItemForm";
 import { InviteSheet } from "../components/InviteSheet";
 import { LiveToasts } from "../components/LiveToasts";
 import { Members } from "../components/Members";
@@ -56,6 +57,7 @@ export function ListScreen({ route, navigation }: Props) {
     online,
     notices,
     dismissNotice,
+    uploading,
     addItem,
     toggleItem,
     updateItem,
@@ -197,8 +199,9 @@ export function ListScreen({ route, navigation }: Props) {
               author={authorOf(item.created_by)}
               photoUri={item.photo ? photoUrl(item.photo) : null}
               // React Native wysyła plik z dysku jako {uri, name, type} w FormData.
-              onPhoto={(id, uri) => setPhoto(id, { uri, name: "photo.jpg", type: "image/jpeg" })}
+              onPhoto={(id, uri) => void setPhoto(id, photoFile(uri))}
               onRemovePhoto={(id) => void removePhoto(id)}
+              uploading={uploading.includes(item.id)}
             />
           </View>
         )}
@@ -231,7 +234,9 @@ export function ListScreen({ route, navigation }: Props) {
         )}
         <AddItemForm
           colors={c}
-          onAdd={(name, qty, category) => void addItem(name, qty, category)}
+          onAdd={(name, qty, category, photoUri) =>
+            void addItem(name, qty, category, photoUri ? photoFile(photoUri) : undefined)
+          }
           onScan={() => setScannerOpen(true)}
         />
       </View>
@@ -254,109 +259,9 @@ export function ListScreen({ route, navigation }: Props) {
   );
 }
 
-interface AddItemFormProps {
-  colors: Colors;
-  onAdd: (name: string, qty: string | null, category: Category) => void;
-  onScan: () => void;
-}
-
-function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
-  const [name, setName] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
-  // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
-  const [categoryTouched, setCategoryTouched] = useState(false);
-  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
-
-  const changeName = (value: string) => {
-    setName(value);
-    if (!categoryTouched) setCategory(guessCategory(value));
-  };
-
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    onAdd(trimmed, quantity.trim() || null, category);
-    setName("");
-    setQuantity("");
-    setCategory(DEFAULT_CATEGORY);
-    setCategoryTouched(false);
-    // Fokus zostaje w polu nazwy: kilka produktów pod rząd bez dotykania ekranu.
-    nameRef.current?.focus();
-  };
-
-  const field = [styles.field, { color: c.ink, backgroundColor: c.paper, borderColor: c.line }];
-
-  return (
-    <View style={styles.addRow}>
-      <Pressable
-        onPress={onScan}
-        accessibilityRole="button"
-        accessibilityLabel="Skanuj kod kreskowy produktu"
-        style={({ pressed }) => [styles.scanButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
-      >
-        <BarcodeGlyph color={c.ink} />
-      </Pressable>
-      <CategoryPicker
-        variant="compact"
-        value={category}
-        onChange={(picked) => {
-          setCategory(picked);
-          setCategoryTouched(true);
-        }}
-      />
-      <TextInput
-        ref={nameRef}
-        value={name}
-        onChangeText={changeName}
-        onSubmitEditing={submit}
-        submitBehavior="submit"
-        returnKeyType="done"
-        placeholder="Co kupić?"
-        placeholderTextColor={c.muted}
-        maxLength={120}
-        accessibilityLabel="Co kupić?"
-        style={[field, styles.flex]}
-      />
-      <TextInput
-        value={quantity}
-        onChangeText={setQuantity}
-        onSubmitEditing={submit}
-        placeholder="ile?"
-        placeholderTextColor={c.muted}
-        maxLength={40}
-        accessibilityLabel="Ilość"
-        style={[field, styles.qty]}
-      />
-      <Pressable
-        onPress={submit}
-        disabled={!name.trim()}
-        accessibilityRole="button"
-        accessibilityLabel="Dodaj"
-        style={({ pressed }) => [
-          styles.addButton,
-          styles.addSquare,
-          { backgroundColor: c.ink, opacity: !name.trim() ? 0.45 : pressed ? 0.85 : 1 },
-        ]}
-      >
-        {/* „+” zamiast „Dodaj”: w jednym rzędzie są skaner, kategoria, nazwa i ilość,
-            a na wąskim telefonie (360 dp) pole nazwy musi zostać czytelne. */}
-        <Text style={[styles.plus, { color: c.paper }]}>+</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-/** Ikona kodu kreskowego z pionowych kresek: bez biblioteki ikon. */
-function BarcodeGlyph({ color }: { color: string }) {
-  const bars = [2, 1, 3, 1, 2, 1, 1, 3, 1, 2];
-  return (
-    <View style={styles.glyph}>
-      {bars.map((width, i) => (
-        <View key={i} style={{ width, height: 18, backgroundColor: i % 2 === 0 ? color : "transparent" }} />
-      ))}
-    </View>
-  );
+/** React Native wysyła plik z dysku jako {uri, name, type} w FormData (w przeglądarce byłby to File). */
+function photoFile(uri: string) {
+  return { uri, name: "photo.jpg", type: "image/jpeg" };
 }
 
 const LIVE_LABEL: Record<ConnectionStatus, string> = {
@@ -431,18 +336,6 @@ const styles = StyleSheet.create({
   dock: { gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   toast: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 },
   toastText: { fontWeight: "600" },
-  addRow: { flexDirection: "row", gap: 8 },
-  scanButton: {
-    width: 48,
-    minHeight: 48,
-    borderWidth: 1.5,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
-  field: { minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  qty: { width: 64 },
   addButton: {
     minHeight: 48,
     paddingHorizontal: 18,
@@ -451,8 +344,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   addButtonText: { fontSize: 16, fontWeight: "700" },
-  addSquare: { width: 48, paddingHorizontal: 0 },
-  plus: { fontSize: 28, fontWeight: "500", lineHeight: 30 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
   statusTitle: { fontSize: 22, fontWeight: "700", textAlign: "center" },
   statusBody: { fontSize: 16, textAlign: "center" },

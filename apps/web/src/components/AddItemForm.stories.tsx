@@ -21,3 +21,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Domyslny: Story = { name: "Domyślny" };
 export const Zablokowany: Story = { name: "Zablokowany", args: { disabled: true } };
+export const ZAparatem: Story = { name: "Z aparatem (zdjęcia włączone)", args: { allowPhoto: true } };

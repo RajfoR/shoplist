@@ -42,6 +42,8 @@ export interface ListState {
   online: User[];
   /** Co zrobili inni, najnowsze na końcu (do toastów). Zamykaj przez `dismissNotice()`. */
   notices: Notice[];
+  /** Id produktów, do których właśnie wysyłamy zdjęcie (do miniatury „wysyłam”). */
+  uploading: string[];
 }
 
 export interface SocketLike {
@@ -72,6 +74,7 @@ export class ListStore {
     error: null,
     online: [],
     notices: [],
+    uploading: [],
   };
   private readonly listeners = new Set<() => void>();
   private socket: SocketLike | null = null;
@@ -191,7 +194,11 @@ export class ListStore {
   // ---- operacje ----
 
   /** Bez `category` zgadujemy ją po nazwie („Mleko” → nabiał). */
-  addItem = (name: string, quantity?: string | null, category?: Category): Promise<boolean> => {
+  /**
+   * Dodaje produkt. Opcjonalne zdjęcie idzie zaraz za nim w kolejce tego produktu:
+   * id generuje klient (UUID), więc nie trzeba czekać, aż serwer je nada.
+   */
+  addItem = (name: string, quantity?: string | null, category?: Category, photo?: PhotoFile): Promise<boolean> => {
     const list = this.state.list;
     const trimmed = name.trim();
     if (!list || !trimmed) return Promise.resolve(false);
@@ -212,7 +219,7 @@ export class ListStore {
     };
     this.updateList((l) => optimisticCreate(l, item));
 
-    return this.enqueue(item.id, async () => {
+    const created = this.enqueue(item.id, async () => {
       try {
         const saved = await this.deps.api.addItem(list.id, {
           id: item.id,
@@ -233,6 +240,8 @@ export class ListStore {
         return false;
       }
     });
+    if (photo) void this.setPhoto(item.id, photo);
+    return created;
   };
 
   updateItem = (itemId: string, patch: ItemUpdate): Promise<boolean> => {
@@ -264,7 +273,11 @@ export class ListStore {
    */
   setPhoto = (itemId: string, file: PhotoFile): Promise<boolean> => {
     if (!this.findItem(itemId)) return Promise.resolve(false);
+    this.set({ uploading: [...this.state.uploading, itemId] });
     return this.enqueue(itemId, async () => {
+      // Sprawdzamy jeszcze raz w kolejce: produkt mógł zniknąć (np. nieudane dodanie
+      // cofnięte rollbackiem albo usunięcie przez kogoś innego). Wtedy nie wysyłamy.
+      if (!this.findItem(itemId)) return false;
       try {
         this.applyServerItem(await this.deps.api.uploadPhoto(itemId, file));
         return true;
@@ -272,7 +285,7 @@ export class ListStore {
         this.fail(err);
         return false;
       }
-    });
+    }).finally(() => this.set({ uploading: withoutOne(this.state.uploading, itemId) }));
   };
 
   removePhoto = (itemId: string): Promise<boolean> => {
@@ -423,6 +436,12 @@ export class ListStore {
     // bo socket i tak zrobi resync po reconnect (onReady).
     if (!(err instanceof NetworkError)) void this.resync();
   }
+}
+
+/** Usuwa jedno wystąpienie: dwa zdjęcia wysyłane pod rząd do tego samego produktu to dwa wpisy. */
+function withoutOne(ids: string[], id: string): string[] {
+  const i = ids.indexOf(id);
+  return i === -1 ? ids : [...ids.slice(0, i), ...ids.slice(i + 1)];
 }
 
 function asError(err: unknown): Error {

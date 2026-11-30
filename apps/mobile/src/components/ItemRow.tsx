@@ -18,35 +18,30 @@ export interface ItemRowProps {
   /** Pełny adres zdjęcia albo null. */
   photoUri?: string | null;
   /** Wysyła zdjęcie zrobione aparatem (lokalny plik `uri`). */
-  onPhoto?: (id: string, uri: string) => Promise<unknown>;
+  onPhoto?: (id: string, uri: string) => void;
   onRemovePhoto?: (id: string) => void;
+  /** Zdjęcie właśnie się wysyła (stan z ListStore, wspólny dla edycji i dodawania). */
+  uploading?: boolean;
 }
 
 /** Jeden produkt: dotknięcie odhacza, przytrzymanie otwiera edycję. */
 export function ItemRow(props: ItemRowProps) {
-  const { item, onToggle, onUpdate, onDelete, author, photoUri, onPhoto, onRemovePhoto } = props;
+  const { item, onToggle, onUpdate, onDelete, author, photoUri, onPhoto, onRemovePhoto, uploading } = props;
   const c = useColors();
   const [editing, setEditing] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
-  const sendPhoto = async (uri: string) => {
+  const sendPhoto = (uri: string) => {
     setCapturing(false);
-    if (!onPhoto) return;
-    setUploading(true);
-    try {
-      await onPhoto(item.id, uri);
-    } finally {
-      setUploading(false);
-    }
+    onPhoto?.(item.id, uri);
   };
 
   const capture = (
     <PhotoCapture
       visible={capturing}
       itemName={item.name}
-      onTaken={(uri) => void sendPhoto(uri)}
+      onTaken={sendPhoto}
       onClose={() => setCapturing(false)}
     />
   );

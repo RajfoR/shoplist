@@ -47,3 +47,35 @@ test("kategoria zgaduje się z nazwy, a ręczny wybór wygrywa", async () => {
   await user.type(screen.getByRole("textbox", { name: "Co kupić?" }), "Chleb");
   expect(screen.getByRole("combobox", { name: "Kategoria: Pieczywo" })).toBeTruthy();
 });
+
+test("zdjęcie dołączone przy dodawaniu idzie razem z produktem", async () => {
+  const onAdd = jest.fn();
+  const user = userEvent.setup();
+  render(<AddItemForm onAdd={onAdd} allowPhoto />);
+
+  const file = new File(["x"], "jogurt.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText("Zdjęcie do nowego produktu"), file);
+  // Po wyborze pliku zamiast aparatu jest miniatura, którą można odpiąć.
+  expect(screen.getByRole("button", { name: "Usuń dołączone zdjęcie" })).toBeTruthy();
+
+  await user.type(screen.getByRole("textbox", { name: "Co kupić?" }), "Jogurt grecki{Enter}");
+  expect(onAdd).toHaveBeenCalledWith("Jogurt grecki", null, "nabial", file);
+  // Formularz wraca do stanu początkowego: następny produkt już bez zdjęcia.
+  expect(screen.getByRole("button", { name: "Dołącz zdjęcie" })).toBeTruthy();
+});
+
+test("odpięte zdjęcie nie jest wysyłane", async () => {
+  const onAdd = jest.fn();
+  const user = userEvent.setup();
+  render(<AddItemForm onAdd={onAdd} allowPhoto />);
+
+  await user.upload(screen.getByLabelText("Zdjęcie do nowego produktu"), new File(["x"], "a.jpg", { type: "image/jpeg" }));
+  await user.click(screen.getByRole("button", { name: "Usuń dołączone zdjęcie" }));
+  await user.type(screen.getByRole("textbox", { name: "Co kupić?" }), "Ser{Enter}");
+  expect(onAdd).toHaveBeenCalledWith("Ser", null, "nabial");
+});
+
+test("bez allowPhoto nie ma aparatu", () => {
+  render(<AddItemForm onAdd={jest.fn()} />);
+  expect(screen.queryByRole("button", { name: "Dołącz zdjęcie" })).toBeNull();
+});

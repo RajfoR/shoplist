@@ -922,6 +922,115 @@ p {
   box-shadow: var(--shadow);
 }
 
+/* Pole nazwy z aparatem w środku, po prawej (jak w komunikatorach). */
+.add-item__name {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.add-item__name--photo .field {
+  padding-right: 46px;
+}
+
+/* Telefon: węższa ilość i okrągły „+”, żeby nazwa z aparatem zmieściła się w rzędzie. */
+.add-item .field--qty {
+  flex-basis: 4rem;
+  width: 4rem;
+}
+
+.add-item__submit {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.add-item__submit-text {
+  display: none;
+}
+
+.add-item__submit-plus {
+  font-size: 1.6rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+@media (min-width: 640px) {
+  .add-item .field--qty {
+    flex-basis: 5.5rem;
+    width: 5.5rem;
+  }
+
+  .add-item__submit {
+    width: auto;
+    padding: 0 18px;
+  }
+
+  .add-item__submit-text {
+    display: inline;
+  }
+
+  .add-item__submit-plus {
+    display: none;
+  }
+}
+
+.add-item__attach {
+  position: absolute;
+  /* Wyśrodkowanie bez transform: animacja „pop” używa transform i by je nadpisała. */
+  top: 0;
+  right: 4px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  overflow: hidden;
+  color: var(--muted);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  margin: auto 0;
+  border-radius: 8px;
+}
+
+.add-item__attach:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.add-item__attach:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Dołączone zdjęcie: miniatura z „×” w rogu, kliknięcie odpina. */
+.add-item__attach--photo {
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  background: var(--line);
+  animation: pop 0.3s ease-out;
+}
+
+.add-item__attach--photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.add-item__attach--photo::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff;
+  content: "×";
+  background: rgb(0 0 0 / 35%);
+}
+
 /* Kategoria w formularzu dodawania: widać samo emoji, a przezroczysty <select>
    na wierzchu otwiera systemowy wybierak z pełnymi nazwami. */
 .category-pick {
@@ -1041,6 +1150,7 @@ p {
   .avatar--online::after,
   .live-toast,
   .item__thumb,
+  .add-item__attach--photo,
   .skeleton,
   .item__thumb--loading {
     animation: none;

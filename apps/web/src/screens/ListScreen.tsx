@@ -61,14 +61,15 @@ export function ListScreen({ listId }: { listId: string }) {
       shareUrl={shareUrl}
       error={error ? describeError(error) : null}
       onDismissError={clearError}
-      onAdd={(name, quantity, category) => void list.addItem(name, quantity, category)}
+      onAdd={(name, quantity, category, photo) => void list.addItem(name, quantity, category, photo)}
       onToggle={(id) => void list.toggleItem(id)}
       onUpdate={(id, patch) => void list.updateItem(id, patch)}
       onDelete={(id) => void list.deleteItem(id)}
       onRename={(name) => void list.renameList(name)}
       onDeleteList={() => void list.deleteList()}
       photoUrl={list.photoUrl}
-      onPhoto={(id, file) => list.setPhoto(id, file)}
+      onPhoto={(id, file) => void list.setPhoto(id, file)}
+      uploading={list.uploading}
       onRemovePhoto={(id) => void list.removePhoto(id)}
       onClearChecked={() => void list.clearChecked()}
     />
