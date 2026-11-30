@@ -1,5 +1,9 @@
 # Produkcja: VPS + Caddy + CD z GHCR
 
+> **Obecna produkcja: Render + Neon (0 zł), opis w [`RENDER.md`](RENDER.md).** Ten dokument opisuje
+> alternatywę na własnym VPS. Job `deploy` w CI działa dopiero po ustawieniu zmiennej
+> repozytorium `DEPLOY_ENABLED=true`.
+
 ```
 push na main ─► CI (testy backendu, pakiety TS, build obrazu)
                  └─► push ghcr.io/<owner>/shoplist-{backend,web}:<sha>

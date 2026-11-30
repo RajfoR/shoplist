@@ -137,7 +137,9 @@ dlatego wejście gościa ma wyższy limit, a dodawanie produktów liczy się per
 | `DELETE /items/{id}/photo` | usuwa zdjęcie i rozsyła `item.updated` |
 | `GET /photos/{photo}` | plik JPEG (bez logowania, adres nie do zgadnięcia) |
 
-- `Item.photo`: klucz pliku albo `null`. Adres obrazka: `{API_URL}/photos/{photo}`.
+- `Item.photo`: klucz zdjęcia albo `null`. Adres obrazka: `{API_URL}/photos/{photo}`.
+- Zdjęcia są w bazie (tabela `photos`, `ON DELETE CASCADE` od produktu), nie na dysku serwera:
+  hosting z ulotnym dyskiem (Render free) gubiłby pliki przy restarcie.
 - Serwer przyjmuje JPEG, PNG, WebP i inne formaty obsługiwane przez Pillow, do 10 MB.
   Zawsze zapisuje od nowa jako JPEG, dłuższy bok max 1280 px, **bez EXIF** (w tym bez GPS).
 - Nie obrazek → **422**, za duży plik → **413**, limit 20 wysłań na minutę na osobę.

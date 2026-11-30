@@ -1,0 +1,91 @@
+# Render Blueprint: cała infrastruktura produkcyjna opisana w repo (Infrastructure as Code).
+# Render → New → Blueprint → wybierz to repo. Szczegóły i kolejność kroków: deploy/RENDER.md.
+#
+#   telefony ──https/wss──► shoplist-rajfor-api.onrender.com (FastAPI, Docker) ──SSL──► Neon (Postgres)
+#            ──https─────► shoplist-rajfor.onrender.com      (SPA, statycznie z CDN)
+#            ──https─────► shoplist-rajfor-storybook.onrender.com
+#
+# Nazwy serwisów wyznaczają adresy *.onrender.com. Jeśli nazwa jest zajęta, Render doda
+# do adresu losową końcówkę: wtedy popraw adresy w CORS_ORIGINS i VITE_* poniżej.
+
+services:
+  # ---------- Backend: API + WebSocket ----------
+  - type: web
+    name: shoplist-rajfor-api
+    runtime: docker
+    plan: free
+    region: frankfurt # blisko Neona (eu-central-1) i blisko Polski
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    # Deploy dopiero, gdy na commicie w main przejdą checki GitHub Actions (testy, lint, obrazy).
+    autoDeployTrigger: checksPass
+    # Zmiana samego frontu nie przebudowuje backendu.
+    buildFilter:
+      paths: [backend/**]
+    envVars:
+      - key: PORT # uvicorn w obrazie słucha na 8000, Render kieruje ruch na ten port
+        value: "8000"
+      - key: DATABASE_URL # connection string z Neona: sekret, wpisujesz przy tworzeniu
+        sync: false
+      - key: JWT_SECRET # Render sam losuje długi, przypadkowy klucz
+        generateValue: true
+      - key: CORS_ORIGINS # tylko adres naszego frontu
+        value: '["https://shoplist-rajfor.onrender.com"]'
+
+  # ---------- Frontend: SPA ----------
+  - type: web
+    name: shoplist-rajfor
+    runtime: static
+    buildCommand: >-
+      npx --yes pnpm@9.15.0 install --frozen-lockfile --filter "@shoplist/web..." &&
+      npx --yes pnpm@9.15.0 --filter @shoplist/web build
+    staticPublishPath: ./apps/web/dist
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: [apps/web/**, packages/**, pnpm-lock.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Wklejane do kodu przy buildzie (Vite). To adresy publiczne, nie sekrety.
+      - key: VITE_API_URL
+        value: https://shoplist-rajfor-api.onrender.com
+      - key: VITE_WS_URL
+        value: wss://shoplist-rajfor-api.onrender.com
+    routes:
+      # SPA: /lists/…, /join/… nie są plikami, więc dostają index.html (pliki mają pierwszeństwo).
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # Te same zasady co w deploy/caddy/Caddyfile: skrypty tylko z własnej domeny,
+      # API, WebSocket i zdjęcia tylko z adresu backendu, blob: dla podglądu przed wysyłką.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://shoplist-rajfor-api.onrender.com; font-src 'self'; connect-src 'self' https://shoplist-rajfor-api.onrender.com wss://shoplist-rajfor-api.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      # Pliki z hashem w nazwie (Vite) nigdy się nie zmieniają: cache „na zawsze”.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+
+  # ---------- Storybook (katalog komponentów) ----------
+  # Osobna strona, bo Storybook używa inline skryptów, których CSP aplikacji nie wpuszcza.
+  - type: web
+    name: shoplist-rajfor-storybook
+    runtime: static
+    buildCommand: >-
+      npx --yes pnpm@9.15.0 install --frozen-lockfile --filter "@shoplist/web..." &&
+      npx --yes pnpm@9.15.0 --filter @shoplist/web build-storybook
+    staticPublishPath: ./apps/web/storybook-static
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths: [apps/web/**, packages/**, pnpm-lock.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

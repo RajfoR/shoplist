@@ -1,9 +1,13 @@
+import asyncio
 import io
-from pathlib import Path
 
 from PIL import Image
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.config import settings
+from app.models import Photo
 from tests.conftest import h, make_guest
 
 
@@ -26,8 +30,17 @@ def new_item(client, list_id, user, name="Jogurt"):
     return client.post(f"/lists/{list_id}/items", json={"name": name}, headers=h(user)).json()
 
 
-def stored_files() -> list[Path]:
-    return list(Path(settings.photos_dir).glob("*.jpg"))
+def stored_photos() -> list[str]:
+    """Klucze zdjęć, które są w bazie (sprawdzamy, czy nic nie zostaje osierocone)."""
+
+    async def keys() -> list[str]:
+        engine = create_async_engine(settings.database_url, poolclass=NullPool)
+        async with engine.connect() as conn:
+            result = (await conn.scalars(select(Photo.key))).all()
+        await engine.dispose()
+        return list(result)
+
+    return asyncio.run(keys())
 
 
 def test_upload_resizes_and_everyone_gets_update(client, alice, bob, shared_list):
@@ -73,7 +86,7 @@ def test_not_an_image_is_rejected(client, alice, shared_list):
     # Rozszerzenie .jpg nic nie daje: liczy się zawartość pliku.
     res = upload(client, item["id"], b"<script>alert(1)</script>", alice, "zlosliwy.jpg")
     assert res.status_code == 422
-    assert stored_files() == []
+    assert stored_photos() == []
 
 
 def test_too_large_file_is_rejected(client, alice, shared_list):
@@ -88,23 +101,31 @@ def test_outsider_cannot_upload(client, alice, shared_list):
     assert upload(client, item["id"], image_bytes(), eve).status_code == 404
 
 
-def test_replacing_and_removing_photo_cleans_up_files(client, alice, shared_list):
+def test_replacing_and_removing_photo_cleans_up(client, alice, shared_list):
     item = new_item(client, shared_list["id"], alice)
     first = upload(client, item["id"], image_bytes(), alice).json()["photo"]
     second = upload(client, item["id"], image_bytes(), alice).json()["photo"]
     assert first != second
-    assert [p.name for p in stored_files()] == [second]  # stare zdjęcie usunięte
+    assert stored_photos() == [second]  # stare zdjęcie usunięte
 
     res = client.delete(f"/items/{item['id']}/photo", headers=h(alice))
     assert res.json()["photo"] is None
-    assert stored_files() == []
+    assert stored_photos() == []
 
 
 def test_deleting_item_deletes_photo(client, alice, shared_list):
     item = new_item(client, shared_list["id"], alice)
     upload(client, item["id"], image_bytes(), alice)
     client.delete(f"/items/{item['id']}", headers=h(alice))
-    assert stored_files() == []
+    assert stored_photos() == []
+
+
+def test_deleting_list_deletes_photos(client, alice, shared_list):
+    item = new_item(client, shared_list["id"], alice)
+    upload(client, item["id"], image_bytes(), alice)
+    assert len(stored_photos()) == 1
+    client.delete(f"/lists/{shared_list['id']}", headers=h(alice))
+    assert stored_photos() == []  # lista → produkty → zdjęcia (ON DELETE CASCADE)
 
 
 def test_bad_photo_keys_are_404(client):
@@ -137,7 +158,7 @@ def test_clear_checked_removes_only_checked_and_notifies(client, alice, bob, sha
     detail = client.get(f"/lists/{list_id}", headers=h(alice)).json()
     assert [i["name"] for i in detail["items"]] == ["Chleb"]
     assert bread["id"] == detail["items"][0]["id"]
-    assert stored_files() == []  # zdjęcie usuniętych jajek też zniknęło
+    assert stored_photos() == []  # zdjęcie usuniętych jajek też zniknęło
 
 
 def test_clear_checked_with_nothing_checked(client, alice, shared_list):

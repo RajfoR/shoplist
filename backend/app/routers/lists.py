@@ -10,7 +10,6 @@ from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
 from app.db import get_session
 from app.models import Item, ListMember, ShoppingList, User, utcnow
-from app.photos import delete_photo
 from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.schemas import (
@@ -135,12 +134,9 @@ async def delete_list(
     shopping_list = await get_list_for_member(session, list_id, user.id)
     if shopping_list.owner_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can delete the list")
-    # Produkty usuwa baza (ON DELETE CASCADE), ale pliki zdjęć musimy usunąć sami.
-    photos = (await session.scalars(select(Item.photo).where(Item.list_id == list_id))).all()
+    # Produkty i ich zdjęcia usuwa baza (ON DELETE CASCADE: lista → produkty → zdjęcia).
     await session.delete(shopping_list)
     await session.commit()
-    for photo in photos:
-        delete_photo(photo)
     await manager.publish(list_id, "list.deleted", {"id": str(list_id)}, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -191,16 +187,12 @@ async def clear_checked(
     # albo wcale; nie ma stanu „w połowie”.
     deleted = (
         await session.execute(
-            delete(Item)
-            .where(Item.list_id == list_id, Item.checked.is_(True))
-            .returning(Item.id, Item.photo)
+            delete(Item).where(Item.list_id == list_id, Item.checked.is_(True)).returning(Item.id)
         )
     ).all()
     if deleted:
         await touch_list(session, list_id)
-    await session.commit()
-    for row in deleted:
-        delete_photo(row.photo)
+    await session.commit()  # zdjęcia usuniętych produktów znikają przez ON DELETE CASCADE
 
     ids = [row.id for row in deleted]
     if ids:

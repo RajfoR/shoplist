@@ -15,6 +15,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import socket
 import ssl
 import struct
@@ -45,9 +46,9 @@ def fetch(url: str) -> tuple[int, dict[str, str], str]:
         return resp.status, headers, resp.read().decode("utf-8", "replace")
 
 
-def check_web(web: str, api: str) -> None:
-    status, headers, body = fetch(f"{web}/")
-    if status != 200 or 'id="root"' not in body:
+def check_web(web: str, api: str, storybook: str) -> None:
+    status, headers, index = fetch(f"{web}/")
+    if status != 200 or 'id="root"' not in index:
         raise SmokeError("strona główna nie zwraca aplikacji")
     if "content-security-policy" not in headers:
         raise SmokeError("brak nagłówka CSP na stronie aplikacji")
@@ -55,12 +56,25 @@ def check_web(web: str, api: str) -> None:
     status, _, body = fetch(f"{web}/join/smoke-test")
     if status != 200 or 'id="root"' not in body:
         raise SmokeError("brak fallbacku SPA dla /join/...")
-    _, _, body = fetch(f"{web}/config.js")
-    if f'"{api}"' not in body:
-        raise SmokeError(f"/config.js nie wskazuje na {api}: {body.strip()[:120]}")
-    status, _, body = fetch(f"{web}/storybook/")
+    check_api_address(web, api, index)
+    status, _, body = fetch(storybook)
     if status != 200 or "storybook" not in body.lower():
-        raise SmokeError("Storybook nie odpowiada pod /storybook/")
+        raise SmokeError(f"Storybook nie odpowiada pod {storybook}")
+
+
+def check_api_address(web: str, api: str, index: str) -> None:
+    """Front musi łączyć się z właściwym API.
+
+    VPS: adres przychodzi w runtime z /config.js (generuje go kontener web).
+    Render (statyczny build): Vite wkleja go do bundla JS przy buildzie.
+    """
+    _, _, config = fetch(f"{web}/config.js")
+    if f'"{api}"' in config:
+        return
+    bundles = re.findall(r'src="(/assets/[^"]+\.js)"', index)
+    if any(api in fetch(f"{web}{src}")[2] for src in bundles):
+        return
+    raise SmokeError(f"front nie wskazuje na {api} (ani /config.js, ani bundle JS)")
 
 
 class Conn:
@@ -151,12 +165,14 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("base_url", help="API, np. https://api.example.pl")
     parser.add_argument("--web", help="frontend, np. https://example.pl")
+    parser.add_argument("--storybook", help="adres Storybooka (domyślnie <web>/storybook/)")
     parser.add_argument("--attempts", type=int, default=20)
     parser.add_argument("--delay", type=float, default=3.0)
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
 
-    # Ponawiamy, bo przy pierwszym deployu Caddy może jeszcze kończyć ACME.
+    # Ponawiamy: przy pierwszym deployu Caddy może jeszcze kończyć ACME, a darmowy
+    # Render po uśpieniu wstaje ok. minuty.
     for attempt in range(1, args.attempts + 1):
         try:
             check_health(base)
@@ -166,8 +182,10 @@ def main() -> int:
             host = urlsplit(base).netloc
             print(f"OK  {scheme}://{host}/ws/lists/<id> → close {CLOSE_UNAUTHORIZED}")
             if args.web:
-                check_web(args.web.rstrip("/"), base)
-                print(f"OK  {args.web} (SPA, /config.js, /storybook/, CSP)")
+                web = args.web.rstrip("/")
+                storybook = args.storybook or f"{web}/storybook/"
+                check_web(web, base, storybook)
+                print(f"OK  {web} (SPA, adres API, CSP) i Storybook {storybook}")
             return 0
         except (OSError, SmokeError, ValueError) as exc:
             print(f"[{attempt}/{args.attempts}] {exc}", file=sys.stderr)
