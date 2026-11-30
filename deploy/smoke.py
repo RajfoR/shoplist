@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Smoke test po deployu: API (/health, WebSocket przez proxy) i web (SPA, config, Storybook).
 
-Test WS przechodzi pełną ścieżkę: TLS → Caddy → Upgrade → uvicorn → aplikacja.
-Wysyła auth ze złym tokenem i oczekuje zamknięcia kodem 4401 (CONTRACT.md),
-więc nie potrzebuje konta ani nie zostawia danych w bazie.
+Test WS przechodzi pełną ścieżkę: TLS → proxy → Upgrade → uvicorn → aplikacja → baza.
+Zakłada gościa i listę, łączy się z poprawnym tokenem i czeka na wiadomość `ready`,
+potem usuwa listę. W bazie zostaje tylko gość „smoke” (czyści go reset danych demo).
+
+Dlaczego nie zły token i kod 4401: proxy Rendera przepuszcza wiadomości, ale gubi ramkę
+close wysłaną przez serwer (klient dostaje 1006 po ok. 20 s). Aplikacji to nie szkodzi,
+bo 401/404 i tak przychodzą najpierw z REST, ale test oparty na 4401 zawsze by padał.
 
 Sama biblioteka standardowa, żeby działał na czystym runnerze i na VPS.
 
@@ -22,11 +26,10 @@ import struct
 import sys
 import time
 import urllib.request
-import uuid
 from urllib.parse import urlsplit
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-CLOSE_UNAUTHORIZED = 4401
+OP_TEXT, OP_CLOSE = 0x1, 0x8
 
 
 class SmokeError(Exception):
@@ -77,6 +80,19 @@ def check_api_address(web: str, api: str, index: str) -> None:
     raise SmokeError(f"front nie wskazuje na {api} (ani /config.js, ani bundle JS)")
 
 
+def api(
+    base: str, method: str, path: str, body: dict | None = None, token: str | None = None
+) -> dict:
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"{base}{path}", data=data, headers=headers, method=method)  # noqa: S310
+    with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
+        raw = resp.read()
+    return json.loads(raw) if raw else {}
+
+
 class Conn:
     def __init__(self, sock: socket.socket) -> None:
         self.sock = sock
@@ -101,10 +117,9 @@ class Conn:
         return head
 
 
-def send_text(sock: socket.socket, text: str) -> None:
-    payload = text.encode()
+def send_frame(sock: socket.socket, opcode: int, payload: bytes) -> None:
     mask = os.urandom(4)
-    header = bytes([0x81])  # FIN + text
+    header = bytes([0x80 | opcode])  # FIN + opcode
     n = len(payload)
     if n < 126:
         header += bytes([0x80 | n])
@@ -114,7 +129,27 @@ def send_text(sock: socket.socket, text: str) -> None:
     sock.sendall(header + mask + masked)
 
 
+def read_frame(conn: Conn) -> tuple[int, bytes]:
+    b0, b1 = conn.read_exact(2)
+    opcode, length = b0 & 0x0F, b1 & 0x7F
+    if length == 126:
+        (length,) = struct.unpack("!H", conn.read_exact(2))
+    elif length == 127:
+        (length,) = struct.unpack("!Q", conn.read_exact(8))
+    return opcode, conn.read_exact(length)
+
+
 def check_websocket(base: str) -> None:
+    guest = api(base, "POST", "/auth/guest", {"display_name": "smoke"})
+    token = guest["access_token"]
+    list_id = api(base, "POST", "/lists", {"name": "smoke-test"}, token)["id"]
+    try:
+        expect_ready(base, list_id, token)
+    finally:
+        api(base, "DELETE", f"/lists/{list_id}", token=token)
+
+
+def expect_ready(base: str, list_id: str, token: str) -> None:
     url = urlsplit(base)
     secure = url.scheme == "https"
     host = url.hostname or ""
@@ -127,7 +162,7 @@ def check_websocket(base: str) -> None:
     conn = Conn(sock)
     try:
         key = base64.b64encode(os.urandom(16)).decode()
-        path = f"/ws/lists/{uuid.uuid4()}"
+        path = f"/ws/lists/{list_id}"
         sock.sendall(
             (
                 f"GET {path} HTTP/1.1\r\nHost: {url.netloc}\r\n"
@@ -143,20 +178,15 @@ def check_websocket(base: str) -> None:
         if f"sec-websocket-accept: {expected.lower()}" not in head.lower():
             raise SmokeError("zły Sec-WebSocket-Accept")
 
-        send_text(sock, json.dumps({"type": "auth", "token": "smoke-test-invalid-token"}))
-
-        b0, b1 = conn.read_exact(2)
-        opcode, length = b0 & 0x0F, b1 & 0x7F
-        if length == 126:
-            (length,) = struct.unpack("!H", conn.read_exact(2))
-        elif length == 127:
-            (length,) = struct.unpack("!Q", conn.read_exact(8))
-        payload = conn.read_exact(length)
-        if opcode != 0x8 or len(payload) < 2:
-            raise SmokeError(f"oczekiwano ramki close, dostałem opcode={opcode:#x}")
-        (code,) = struct.unpack("!H", payload[:2])
-        if code != CLOSE_UNAUTHORIZED:
-            raise SmokeError(f"oczekiwano kodu {CLOSE_UNAUTHORIZED}, dostałem {code}")
+        send_frame(sock, OP_TEXT, json.dumps({"type": "auth", "token": token}).encode())
+        opcode, payload = read_frame(conn)
+        if opcode == OP_CLOSE:
+            code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else None
+            raise SmokeError(f"serwer zamknął WebSocket (kod {code}) zamiast wysłać ready")
+        msg = json.loads(payload) if opcode == OP_TEXT else {}
+        if msg.get("type") != "ready":
+            raise SmokeError(f"oczekiwano ready, dostałem opcode={opcode:#x} {payload[:60]!r}")
+        send_frame(sock, OP_CLOSE, struct.pack("!H", 1000))  # grzecznie się żegnamy
     finally:
         sock.close()
 
@@ -180,14 +210,14 @@ def main() -> int:
             check_websocket(base)
             scheme = "wss" if base.startswith("https") else "ws"
             host = urlsplit(base).netloc
-            print(f"OK  {scheme}://{host}/ws/lists/<id> → close {CLOSE_UNAUTHORIZED}")
+            print(f"OK  {scheme}://{host}/ws/lists/<id> → ready")
             if args.web:
                 web = args.web.rstrip("/")
                 storybook = args.storybook or f"{web}/storybook/"
                 check_web(web, base, storybook)
                 print(f"OK  {web} (SPA, adres API, CSP) i Storybook {storybook}")
             return 0
-        except (OSError, SmokeError, ValueError) as exc:
+        except (OSError, SmokeError, ValueError, KeyError) as exc:
             print(f"[{attempt}/{args.attempts}] {exc}", file=sys.stderr)
             if attempt < args.attempts:
                 time.sleep(args.delay)

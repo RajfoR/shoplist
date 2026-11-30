@@ -12,7 +12,7 @@ push na main ─► CI (testy backendu, pakiety TS, build obrazu)
                                              ├─ pg_dump przed migracjami
                                              ├─ compose pull && up --wait
                                              └─ caddy reload
-                           smoke.py: API /health, wss:// → 4401, web, /config.js, /storybook/
+                           smoke.py: API /health, wss:// → ready, web, /config.js, /storybook/
 ```
 
 Na VPS:

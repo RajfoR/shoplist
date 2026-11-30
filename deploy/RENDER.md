@@ -28,6 +28,7 @@ telefony ─https─►│ shoplist-rajfor.onrender.com            statyczny SPA
 | Baza Neon usypia po 5 min, budzi się w ułamek sekundy | nic: `pool_pre_ping` w SQLAlchemy odnawia zerwane połączenia |
 | Jedna instancja backendu | i tak wymagana: pokoje WebSocket są w pamięci procesu (`realtime.py`) |
 | Dysk kontenera ulotny | zdjęcia w bazie, nic nie zapisujemy na dysk |
+| Proxy Rendera gubi ramkę close wysłaną przez serwer WS (klient widzi 1006 zamiast 4401/4404) | klient i tak dostaje 401/404 z REST, zanim otworzy WebSocket; 1006 kończy się zwykłym reconnectem. `smoke.py` sprawdza WS przez wiadomość `ready`, nie kod zamknięcia |
 
 ## 1. Neon: baza
 
@@ -66,7 +67,8 @@ python3 deploy/smoke.py https://shoplist-rajfor-api.onrender.com \
   --attempts 30
 ```
 
-Sprawdza: `/health`, WebSocket przez proxy Rendera (zły token → kod 4401), stronę z CSP,
+Sprawdza: `/health`, WebSocket przez proxy Rendera (gość + lista → wiadomość `ready`,
+potem lista jest usuwana), stronę z CSP,
 fallback SPA dla `/join/...`, czy front wskazuje na właściwe API i czy działa Storybook.
 `--attempts 30` daje czas na obudzenie uśpionego backendu.
 
