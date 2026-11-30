@@ -90,3 +90,17 @@ test("pokazuje, kto jest online, i powiadomienia o akcjach innych", async () => 
   await user.click(screen.getByRole("button", { name: /odhacza „Jajka”/ }));
   expect(props.onDismissNotice).toHaveBeenCalledWith(1);
 });
+
+test("Wyczyść kupione pyta o potwierdzenie i usuwa u wszystkich", async () => {
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
+  const { props, user } = setup({ onClearChecked: jest.fn() });
+  await user.click(screen.getByRole("button", { name: "Wyczyść kupione" }));
+  expect(confirm).toHaveBeenCalledWith("Usunąć 2 kupione produkty z listy u wszystkich?");
+  expect(props.onClearChecked).toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+test("na wspólnej liście widać, kto dodał produkt", () => {
+  setup();
+  expect(screen.getByTitle("Dodał(a): Ania")).toBeTruthy(); // Pomidory od Ani
+});

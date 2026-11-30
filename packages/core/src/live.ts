@@ -76,6 +76,9 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
       return notice(`dodaje „${event.data.name}”`);
     case "item.updated": {
       const before = list.items.find((i) => i.id === event.data.id);
+      if (event.data.photo && event.data.photo !== before?.photo) {
+        return notice(`dodaje zdjęcie: „${event.data.name}”`);
+      }
       // Tylko odhaczenie jest warte toasta. Edycja nazwy czy ilości widać na liście.
       if (event.data.checked && before && !before.checked) return notice(`odhacza „${event.data.name}”`);
       return null;
@@ -83,6 +86,10 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
     case "item.deleted": {
       const before = list.items.find((i) => i.id === event.data.id);
       return before ? notice(`usuwa „${before.name}”`) : null;
+    }
+    case "items.cleared": {
+      const count = event.data.ids.length;
+      return count > 0 ? notice(`czyści koszyk (${count})`) : null;
     }
     case "list.updated":
       return event.data.name !== list.name ? notice(`zmienia nazwę listy na „${event.data.name}”`) : null;

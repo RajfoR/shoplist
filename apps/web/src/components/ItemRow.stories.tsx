@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
 
-import { item } from "../fixtures";
+import { ANIA, fakePhotoUrl, item } from "../fixtures";
 import { ItemRow, type ItemRowProps } from "./ItemRow";
 
 const meta = {
@@ -64,3 +64,20 @@ function InteractiveRow(props: ItemRowProps) {
     />
   );
 }
+
+/** Produkt ze zdjęciem: miniatura po prawej, kliknięcie powiększa. */
+export const ZeZdjeciem: Story = {
+  name: "Ze zdjęciem",
+  args: {
+    item: item("Jogurt grecki", { quantity: "2 szt.", photo: "jogurt.jpg" }),
+    photoSrc: fakePhotoUrl("jogurt.jpg"),
+    onRemovePhoto: fn(),
+    onPhoto: fn(async () => undefined),
+  },
+};
+
+/** Na wspólnej liście: kółko osoby, która dodała produkt. */
+export const ZAutorem: Story = {
+  name: "Z autorem (wspólna lista)",
+  args: { item: item("Pomidory", { quantity: "1 kg" }), author: ANIA },
+};

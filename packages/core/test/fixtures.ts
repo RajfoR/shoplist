@@ -14,6 +14,7 @@ export function item(id: string, overrides: Partial<Item> = {}): Item {
     name: id,
     quantity: null,
     category: "inne",
+    photo: null,
     checked: false,
     version: 1,
     created_by: OTHER,
@@ -68,6 +69,9 @@ export function fakeApi(overrides: Partial<Record<keyof Api, jest.Mock>> = {}) {
     addItem: jest.fn(),
     updateItem: jest.fn(),
     deleteItem: jest.fn(),
+    uploadPhoto: jest.fn(),
+    removePhoto: jest.fn(),
+    clearChecked: jest.fn(),
     ...overrides,
   };
   return api as typeof api & Api;

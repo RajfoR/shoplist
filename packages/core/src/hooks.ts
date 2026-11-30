@@ -1,6 +1,7 @@
 import type { ListDetail, ShoppingList } from "@shoplist/api-client";
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { photoUrl } from "./api";
 import { ListStore, type ListState } from "./listStore";
 import { ShoplistContext, type ShoplistContextValue } from "./provider";
 
@@ -100,6 +101,11 @@ export interface UseListResult extends ListState {
   clearError: ListStore["clearError"];
   dismissNotice: ListStore["dismissNotice"];
   resync: ListStore["resync"];
+  setPhoto: ListStore["setPhoto"];
+  removePhoto: ListStore["removePhoto"];
+  clearChecked: ListStore["clearChecked"];
+  /** Klucz zdjęcia (Item.photo) → pełny adres obrazka na serwerze. */
+  photoUrl: (key: string) => string;
 }
 
 /** Jedna lista na żywo: snapshot + WebSocket + optimistic update. */
@@ -139,5 +145,9 @@ export function useList(listId: string): UseListResult {
     clearError: store.clearError,
     dismissNotice: store.dismissNotice,
     resync: store.resync,
+    setPhoto: store.setPhoto,
+    removePhoto: store.removePhoto,
+    clearChecked: store.clearChecked,
+    photoUrl: (key: string) => photoUrl(config.apiUrl, key),
   };
 }

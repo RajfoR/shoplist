@@ -14,6 +14,7 @@ export function item(name: string, overrides: Partial<Item> = {}): Item {
     name,
     quantity: null,
     category: "inne",
+    photo: null,
     checked: false,
     version: 1,
     created_by: ME.id,
@@ -44,6 +45,17 @@ export const groceries = (): Item[] => [
   item("Masło", { category: "nabial", checked: true, version: 2 }),
   item("Jajka", { quantity: "10 szt.", category: "nabial", checked: true, version: 3, created_by: KUBA.id }),
 ];
+
+/** Udawane zdjęcie do Storybooka i testów: kolorowy obrazek SVG jako data: URI. */
+export const fakePhotoUrl = (key: string) =>
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#f4d35e"/><circle cx="200" cy="150" r="80" fill="#ee964b"/><text x="200" y="285" font-size="22" text-anchor="middle" fill="#333">${key}</text></svg>`,
+  );
+
+/** Lista z kilkoma osobami i zdjęciami: pokazuje „kto dodał” i miniatury. */
+export const groceriesWithPhotos = (): Item[] =>
+  groceries().map((i) => (i.name === "Pomidory" || i.name === "Jajka" ? { ...i, photo: `${i.name}.jpg` } : i));
 
 export const NOW = new Date("2026-11-14T12:00:00Z");
 

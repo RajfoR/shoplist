@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ItemRow } from "../src/components/ItemRow";
@@ -63,4 +63,65 @@ test("Escape anuluje edycję, Usuń usuwa", async () => {
   await user.click(screen.getByRole("button", { name: "Edytuj: Mleko" }));
   await user.click(screen.getByRole("button", { name: "Usuń" }));
   expect(onDelete).toHaveBeenCalledWith(it.id);
+});
+
+test("miniatura zdjęcia otwiera podgląd, z którego można usunąć zdjęcie", async () => {
+  const onRemovePhoto = jest.fn();
+  const user = userEvent.setup();
+  const it = item("Jogurt", { photo: "k.jpg" });
+  render(
+    <ul>
+      <ItemRow
+        item={it}
+        onToggle={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+        photoSrc="http://api/photos/k.jpg"
+        onRemovePhoto={onRemovePhoto}
+      />
+    </ul>,
+  );
+  await user.click(screen.getByRole("button", { name: "Pokaż zdjęcie: Jogurt" }));
+  expect(screen.getByRole("dialog", { name: "Zdjęcie: Jogurt" })).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Zdjęcie produktu Jogurt" }).getAttribute("src")).toBe(
+    "http://api/photos/k.jpg",
+  );
+  await user.click(screen.getByRole("button", { name: "Usuń zdjęcie" }));
+  expect(onRemovePhoto).toHaveBeenCalledWith(it.id);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("dodanie zdjęcia z edycji wysyła plik i pokazuje stan wysyłania", async () => {
+  let finish: () => void = () => {};
+  const onPhoto = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  const user = userEvent.setup();
+  const it = item("Jogurt");
+  render(
+    <ul>
+      <ItemRow item={it} onToggle={jest.fn()} onUpdate={jest.fn()} onDelete={jest.fn()} onPhoto={onPhoto} />
+    </ul>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edytuj: Jogurt" }));
+  const file = new File(["x"], "foto.jpg", { type: "image/jpeg" });
+  await user.upload(screen.getByLabelText("Zdjęcie produktu"), file);
+
+  expect(onPhoto).toHaveBeenCalledWith(it.id, file);
+  expect(screen.getByRole("status", { name: "Wysyłam zdjęcie" })).toBeTruthy();
+  await act(async () => finish());
+  await waitFor(() => expect(screen.queryByRole("status", { name: "Wysyłam zdjęcie" })).toBeNull());
+});
+
+test("autor produktu ma kółko z inicjałami", () => {
+  render(
+    <ul>
+      <ItemRow
+        item={item("Pomidory")}
+        onToggle={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+        author={{ id: "u-ania", display_name: "Ania", is_guest: true }}
+      />
+    </ul>,
+  );
+  expect(screen.getByTitle("Dodał(a): Ania").textContent).toBe("A");
 });

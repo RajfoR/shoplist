@@ -11,6 +11,7 @@ function item(overrides: Partial<Item> = {}): Item {
     name: "Mleko",
     quantity: "2 l",
     category: "nabial",
+    photo: null,
     checked: false,
     version: 1,
     created_by: "user-1",

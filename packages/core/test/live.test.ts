@@ -93,3 +93,8 @@ describe("presenceRoster", () => {
     expect(presenceRoster([me], [me, ania]).people.map((p) => p.user.id)).toEqual([ME, OTHER]);
   });
 });
+
+test("nowe zdjęcie innej osoby daje toast", () => {
+  const withPhoto = event("item.updated", item("a", { name: "Mleko", photo: "k.jpg", version: 2 }));
+  expect(describeEvent(withPhoto, listWithAnia(), ME)?.text).toBe("Ania dodaje zdjęcie: „Mleko”");
+});

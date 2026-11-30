@@ -1,31 +1,55 @@
-import type { Item, ItemUpdate } from "@shoplist/api-client";
-import { useId, useState, type FormEvent } from "react";
+import type { Item, ItemUpdate, User } from "@shoplist/api-client";
+import { useId, useRef, useState, type FormEvent } from "react";
 
+import { Avatar } from "./Avatar";
 import { CategorySelect } from "./CategorySelect";
-import { PencilIcon } from "./Icons";
+import { CameraIcon, PencilIcon } from "./Icons";
+import { PhotoViewer } from "./PhotoViewer";
 
 export interface ItemRowProps {
   item: Item;
   onToggle: (id: string) => void;
   onUpdate: (id: string, patch: ItemUpdate) => void;
   onDelete: (id: string) => void;
+  /** Kto dodał produkt. Pokazujemy tylko na listach z więcej niż jedną osobą. */
+  author?: User;
+  /** Pełny adres zdjęcia (null = brak zdjęcia). */
+  photoSrc?: string | null;
+  onPhoto?: (id: string, file: File) => Promise<unknown>;
+  onRemovePhoto?: (id: string) => void;
 }
 
-export function ItemRow({ item, onToggle, onUpdate, onDelete }: ItemRowProps) {
+export function ItemRow(props: ItemRowProps) {
+  const { item, onToggle, onUpdate, onDelete, author, photoSrc, onPhoto, onRemovePhoto } = props;
   const [editing, setEditing] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const checkboxId = useId();
+
+  const sendPhoto = async (file: File) => {
+    if (!onPhoto) return;
+    setEditing(false);
+    setUploading(true);
+    try {
+      await onPhoto(item.id, file);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   if (editing) {
     return (
       <li className="item item--editing">
         <ItemEditor
           item={item}
+          hasPhoto={Boolean(photoSrc)}
           onCancel={() => setEditing(false)}
           onSave={(patch) => {
             setEditing(false);
             if (Object.keys(patch).length > 0) onUpdate(item.id, patch);
           }}
           onDelete={() => onDelete(item.id)}
+          onPhoto={onPhoto ? (file) => void sendPhoto(file) : undefined}
         />
       </li>
     );
@@ -48,6 +72,23 @@ export function ItemRow({ item, onToggle, onUpdate, onDelete }: ItemRowProps) {
           <span className="item__strike" aria-hidden />
         </span>
       </label>
+      {author && (
+        <Avatar user={author} className="avatar--tiny item__author" title={`Dodał(a): ${author.display_name}`} />
+      )}
+      {uploading ? (
+        <span className="item__thumb item__thumb--loading" role="status" aria-label="Wysyłam zdjęcie" />
+      ) : (
+        photoSrc && (
+          <button
+            type="button"
+            className="item__thumb"
+            onClick={() => setViewing(true)}
+            aria-label={`Pokaż zdjęcie: ${item.name}`}
+          >
+            <img src={photoSrc} alt="" loading="lazy" />
+          </button>
+        )
+      )}
       <button
         type="button"
         className="icon-button item__edit"
@@ -56,21 +97,39 @@ export function ItemRow({ item, onToggle, onUpdate, onDelete }: ItemRowProps) {
       >
         <PencilIcon />
       </button>
+      {viewing && photoSrc && (
+        <PhotoViewer
+          src={photoSrc}
+          name={item.name}
+          onClose={() => setViewing(false)}
+          onRemove={
+            onRemovePhoto
+              ? () => {
+                  setViewing(false);
+                  onRemovePhoto(item.id);
+                }
+              : undefined
+          }
+        />
+      )}
     </li>
   );
 }
 
 interface ItemEditorProps {
   item: Item;
+  hasPhoto: boolean;
   onSave: (patch: ItemUpdate) => void;
   onCancel: () => void;
   onDelete: () => void;
+  onPhoto?: (file: File) => void;
 }
 
-function ItemEditor({ item, onSave, onCancel, onDelete }: ItemEditorProps) {
+function ItemEditor({ item, hasPhoto, onSave, onCancel, onDelete, onPhoto }: ItemEditorProps) {
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const [category, setCategory] = useState(item.category);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -105,6 +164,30 @@ function ItemEditor({ item, onSave, onCancel, onDelete }: ItemEditorProps) {
         />
       </div>
       <CategorySelect value={category} onChange={setCategory} />
+      {onPhoto && (
+        <>
+          {/* Bez atrybutu capture: telefon pyta „Aparat czy galeria?”, a laptop otwiera wybór pliku. */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Zdjęcie produktu"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onPhoto(file);
+            }}
+          />
+          <button
+            type="button"
+            className="button button--secondary button--small"
+            onClick={() => fileRef.current?.click()}
+          >
+            <CameraIcon />
+            {hasPhoto ? "Zmień zdjęcie" : "Dodaj zdjęcie"}
+          </button>
+        </>
+      )}
       <div className="item-editor__actions">
         <button type="button" className="text-button text-button--danger" onClick={onDelete}>
           Usuń

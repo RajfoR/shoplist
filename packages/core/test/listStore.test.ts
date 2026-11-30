@@ -312,3 +312,52 @@ describe("ListStore — obecność i powiadomienia", () => {
     expect(store.getState().notices).toHaveLength(2);
   });
 });
+
+describe("ListStore — zdjęcia i czyszczenie koszyka", () => {
+  test("zdjęcie: miniatura dopiero po odpowiedzi serwera", async () => {
+    const { store, api } = await started();
+    const response = deferred<ReturnType<typeof item>>();
+    api.uploadPhoto.mockReturnValue(response.promise);
+
+    const done = store.setPhoto("a", new Blob(["x"]));
+    expect(store.getState().list!.items[0]!.photo).toBeNull(); // bez optimistic update
+    response.resolve(item("a", { photo: "k.jpg", version: 2 }));
+    await expect(done).resolves.toBe(true);
+    expect(store.getState().list!.items[0]!.photo).toBe("k.jpg");
+  });
+
+  test("zdjęcie: błąd serwera trafia do error", async () => {
+    const { store, api } = await started();
+    api.uploadPhoto.mockRejectedValue(new ApiError(422, null));
+    await expect(store.setPhoto("a", new Blob(["x"]))).resolves.toBe(false);
+    expect(store.getState().error).toBeInstanceOf(ApiError);
+  });
+
+  test("usunięcie zdjęcia jest optymistyczne, a błąd je przywraca", async () => {
+    const { store, api } = await started([item("a", { photo: "k.jpg" })]);
+    api.removePhoto.mockRejectedValue(new ApiError(500, null));
+    const done = store.removePhoto("a");
+    expect(store.getState().list!.items[0]!.photo).toBeNull();
+    await done;
+    expect(store.getState().list!.items[0]!.photo).toBe("k.jpg");
+  });
+
+  test("wyczyść kupione: odhaczone znikają od razu, błąd je przywraca", async () => {
+    const { store, api } = await started([item("a"), item("b", { checked: true }), item("c", { checked: true })]);
+    const response = deferred<{ deleted: string[] }>();
+    api.clearChecked.mockReturnValue(response.promise);
+
+    const done = store.clearChecked();
+    expect(ids(store)).toEqual(["a"]);
+    response.reject(new NetworkError(new TypeError("offline")));
+    await expect(done).resolves.toBe(false);
+    expect(ids(store)).toEqual(["a", "b", "c"]);
+  });
+
+  test("event items.cleared od innej osoby usuwa produkty i daje jeden toast", async () => {
+    const { store, socket } = await started([item("a"), item("b", { checked: true })]);
+    socket.current.onEvent(event("items.cleared", { ids: ["b"] }));
+    expect(ids(store)).toEqual(["a"]);
+    expect(store.getState().notices.map((n) => n.text)).toEqual(["Ktoś czyści koszyk (1)"]);
+  });
+});
