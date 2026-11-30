@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { CategorySelect } from "./CategorySelect";
 import { CameraIcon } from "./Icons";
+import { canTakePhoto, usePhotoInputs } from "./photoSource";
 
 export interface AddItemFormProps {
   /** `photo` tylko wtedy, gdy użytkownik dołączył zdjęcie. */
@@ -109,10 +110,30 @@ interface PhotoAttachProps {
   onChange: (file: File | null) => void;
 }
 
-/** Bez zdjęcia: ikona aparatu. Ze zdjęciem: miniatura, której kliknięcie je odpina. */
+/**
+ * Bez zdjęcia: ikona aparatu. Na telefonie pyta „Zrób zdjęcie / Z galerii” (jak mobilka),
+ * na laptopie od razu otwiera wybór pliku. Ze zdjęciem: miniatura, której kliknięcie je odpina.
+ */
 function PhotoAttach({ photo, disabled, onChange }: PhotoAttachProps) {
-  const fileRef = useRef<HTMLInputElement>(null);
   const preview = usePreviewUrl(photo);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { inputs, openCamera, openGallery } = usePhotoInputs(onChange, "Zdjęcie do nowego produktu");
+
+  // Menu zamyka klik poza nim i Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   if (photo) {
     return (
@@ -128,32 +149,37 @@ function PhotoAttach({ photo, disabled, onChange }: PhotoAttachProps) {
     );
   }
 
+  const pick = (open: () => void) => {
+    setMenuOpen(false);
+    open();
+  };
+
   return (
-    <>
-      {/* Bez atrybutu capture: telefon pyta „Aparat czy galeria?”, laptop otwiera wybór pliku. */}
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        hidden
-        aria-label="Zdjęcie do nowego produktu"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = ""; // ten sam plik wybrany drugi raz też wywoła onChange
-          if (file) onChange(file);
-        }}
-      />
+    <div ref={menuRef}>
+      {inputs}
       <button
         type="button"
         className="add-item__attach"
-        onClick={() => fileRef.current?.click()}
+        onClick={() => (canTakePhoto() ? setMenuOpen((v) => !v) : openGallery())}
         disabled={disabled}
         aria-label="Dołącz zdjęcie"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
         title="Dołącz zdjęcie"
       >
         <CameraIcon />
       </button>
-    </>
+      {menuOpen && (
+        <div className="photo-menu" role="menu" aria-label="Zdjęcie produktu">
+          <button type="button" role="menuitem" className="photo-menu__item" onClick={() => pick(openCamera)}>
+            Zrób zdjęcie
+          </button>
+          <button type="button" role="menuitem" className="photo-menu__item" onClick={() => pick(openGallery)}>
+            Z galerii
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

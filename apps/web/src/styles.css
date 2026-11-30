@@ -940,6 +940,44 @@ p {
   gap: 8px;
 }
 
+/* Telefon: „Zrób zdjęcie” i „Z galerii” obok siebie. */
+.item-editor__photo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Wybór źródła zdjęcia nad ikoną aparatu (formularz jest na dole ekranu). */
+.photo-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  display: grid;
+  min-width: 11rem;
+  padding: 4px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow);
+}
+
+.photo-menu__item {
+  padding: 12px 14px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.photo-menu__item:hover,
+.photo-menu__item:focus-visible {
+  background: color-mix(in srgb, var(--line) 50%, transparent);
+}
+
 /* Celowo cichy: czerwień jest zarezerwowana dla skreśleń. */
 .delete-list {
   display: block;

@@ -1,10 +1,11 @@
 import type { Item, ItemUpdate, User } from "@shoplist/api-client";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import { Avatar } from "./Avatar";
 import { CategorySelect } from "./CategorySelect";
 import { CameraIcon, PencilIcon } from "./Icons";
 import { PhotoViewer } from "./PhotoViewer";
+import { canTakePhoto, usePhotoInputs } from "./photoSource";
 
 export interface ItemRowProps {
   item: Item;
@@ -126,7 +127,6 @@ function ItemEditor({ item, hasPhoto, onSave, onCancel, onDelete, onPhoto }: Ite
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const [category, setCategory] = useState(item.category);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -161,30 +161,7 @@ function ItemEditor({ item, hasPhoto, onSave, onCancel, onDelete, onPhoto }: Ite
         />
       </div>
       <CategorySelect value={category} onChange={setCategory} />
-      {onPhoto && (
-        <>
-          {/* Bez atrybutu capture: telefon pyta „Aparat czy galeria?”, a laptop otwiera wybór pliku. */}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            aria-label="Zdjęcie produktu"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onPhoto(file);
-            }}
-          />
-          <button
-            type="button"
-            className="button button--secondary button--small"
-            onClick={() => fileRef.current?.click()}
-          >
-            <CameraIcon />
-            {hasPhoto ? "Zmień zdjęcie" : "Dodaj zdjęcie"}
-          </button>
-        </>
-      )}
+      {onPhoto && <EditorPhotoButtons hasPhoto={hasPhoto} onPhoto={onPhoto} />}
       <div className="item-editor__actions">
         <button type="button" className="text-button text-button--danger" onClick={onDelete}>
           Usuń
@@ -198,5 +175,33 @@ function ItemEditor({ item, hasPhoto, onSave, onCancel, onDelete, onPhoto }: Ite
         </button>
       </div>
     </form>
+  );
+}
+
+/** Na telefonie dwa przyciski (aparat i galeria, jak w mobilce), na laptopie jeden. */
+function EditorPhotoButtons({ hasPhoto, onPhoto }: { hasPhoto: boolean; onPhoto: (file: File) => void }) {
+  const { inputs, openCamera, openGallery } = usePhotoInputs(onPhoto, "Zdjęcie produktu");
+  if (!canTakePhoto()) {
+    return (
+      <>
+        {inputs}
+        <button type="button" className="button button--secondary button--small" onClick={openGallery}>
+          <CameraIcon />
+          {hasPhoto ? "Zmień zdjęcie" : "Dodaj zdjęcie"}
+        </button>
+      </>
+    );
+  }
+  return (
+    <div className="item-editor__photo">
+      {inputs}
+      <button type="button" className="button button--secondary button--small" onClick={openCamera}>
+        <CameraIcon />
+        {hasPhoto ? "Nowe zdjęcie" : "Zrób zdjęcie"}
+      </button>
+      <button type="button" className="button button--secondary button--small" onClick={openGallery}>
+        Z galerii
+      </button>
+    </div>
   );
 }
