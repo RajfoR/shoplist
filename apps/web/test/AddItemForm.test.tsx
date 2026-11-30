@@ -79,3 +79,54 @@ test("bez allowPhoto nie ma aparatu", () => {
   render(<AddItemForm onAdd={jest.fn()} />);
   expect(screen.queryByRole("button", { name: "Dołącz zdjęcie" })).toBeNull();
 });
+
+describe("na telefonie (ekran dotykowy)", () => {
+  beforeEach(() => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    // jsdom nie ma matchMedia: wracamy do „laptopa”, jak w pozostałych testach.
+    delete (window as Partial<Window>).matchMedia;
+  });
+
+  test("aparat pyta „Zrób zdjęcie / Z galerii”, a zdjęcie z aparatu idzie z produktem", async () => {
+    const onAdd = jest.fn();
+    const user = userEvent.setup();
+    render(<AddItemForm onAdd={onAdd} allowPhoto />);
+
+    await user.click(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
+    expect(screen.getByRole("menuitem", { name: "Zrób zdjęcie" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Z galerii" })).toBeTruthy();
+
+    // Input aparatu otwiera od razu tylny aparat (bez systemowego wyboru zdjęć).
+    const camera = screen.getByLabelText("Zdjęcie do nowego produktu (aparat)");
+    expect(camera.getAttribute("capture")).toBe("environment");
+    const click = jest.spyOn(camera, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("menuitem", { name: "Zrób zdjęcie" }));
+    expect(click).toHaveBeenCalled();
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    const file = new File(["x"], "aparat.jpg", { type: "image/jpeg" });
+    await user.upload(camera, file);
+    await user.type(screen.getByRole("textbox", { name: "Co kupić?" }), "Jogurt{Enter}");
+    expect(onAdd).toHaveBeenCalledWith("Jogurt", null, "nabial", file);
+  });
+
+  test("Escape zamyka menu", async () => {
+    const user = userEvent.setup();
+    render(<AddItemForm onAdd={jest.fn()} allowPhoto />);
+    await user.click(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+test("na laptopie aparat od razu otwiera wybór pliku, bez menu", async () => {
+  const user = userEvent.setup();
+  render(<AddItemForm onAdd={jest.fn()} allowPhoto />);
+  const gallery = screen.getByLabelText("Zdjęcie do nowego produktu");
+  const click = jest.spyOn(gallery, "click").mockImplementation(() => undefined);
+  await user.click(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
+  expect(click).toHaveBeenCalled();
+  expect(screen.queryByRole("menu")).toBeNull();
+});

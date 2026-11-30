@@ -131,3 +131,28 @@ test("autor produktu ma kółko z inicjałami", () => {
   );
   expect(screen.getByTitle("Dodał(a): Ania").textContent).toBe("A");
 });
+
+test("na telefonie edycja ma „Zrób zdjęcie” (aparat) i „Z galerii”", async () => {
+  window.matchMedia = jest.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+  try {
+    const onPhoto = jest.fn();
+    const user = userEvent.setup();
+    const it = item("Jogurt");
+    render(
+      <ul>
+        <ItemRow item={it} onToggle={jest.fn()} onUpdate={jest.fn()} onDelete={jest.fn()} onPhoto={onPhoto} />
+      </ul>,
+    );
+    await user.click(screen.getByRole("button", { name: "Edytuj: Jogurt" }));
+    expect(screen.getByRole("button", { name: "Zrób zdjęcie" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Z galerii" })).toBeTruthy();
+
+    const camera = screen.getByLabelText("Zdjęcie produktu (aparat)");
+    expect(camera.getAttribute("capture")).toBe("environment");
+    const file = new File(["x"], "aparat.jpg", { type: "image/jpeg" });
+    await user.upload(camera, file);
+    expect(onPhoto).toHaveBeenCalledWith(it.id, file);
+  } finally {
+    delete (window as Partial<Window>).matchMedia;
+  }
+});
