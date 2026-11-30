@@ -1,4 +1,6 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
+import * as ImagePicker from "expo-image-picker";
+import { Alert, type AlertButton } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AddItemForm, type AddItemFormProps } from "../src/components/AddItemForm";
@@ -37,6 +39,17 @@ function Form(props: Omit<AddItemFormProps, "colors">) {
   );
 }
 
+jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
+
+/** Symuluje wybór opcji w systemowym oknie „Zdjęcie produktu”. */
+function answerAlertWith(option: "Zrób zdjęcie" | "Z galerii") {
+  jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons?: AlertButton[]) => {
+    buttons?.find((b) => b.text === option)?.onPress?.();
+  });
+}
+
+afterEach(() => jest.restoreAllMocks());
+
 async function setup() {
   const onAdd = jest.fn();
   const user = userEvent.setup();
@@ -53,6 +66,7 @@ test("dodaje produkt bez zdjęcia", async () => {
 
 test("zdjęcie z aparatu idzie razem z nowym produktem, potem formularz się czyści", async () => {
   const { onAdd, user } = await setup();
+  answerAlertWith("Zrób zdjęcie");
   await user.press(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
   await user.press(screen.getByRole("button", { name: "Pstryk" }));
   expect(screen.getByRole("button", { name: "Usuń dołączone zdjęcie" })).toBeOnTheScreen();
@@ -65,6 +79,7 @@ test("zdjęcie z aparatu idzie razem z nowym produktem, potem formularz się czy
 
 test("odpięte zdjęcie nie jest wysyłane", async () => {
   const { onAdd, user } = await setup();
+  answerAlertWith("Zrób zdjęcie");
   await user.press(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
   await user.press(screen.getByRole("button", { name: "Pstryk" }));
   await user.press(screen.getByRole("button", { name: "Usuń dołączone zdjęcie" }));
@@ -72,4 +87,27 @@ test("odpięte zdjęcie nie jest wysyłane", async () => {
   await user.type(screen.getByLabelText("Co kupić?"), "Ser");
   await user.press(screen.getByRole("button", { name: "Dodaj" }));
   expect(onAdd).toHaveBeenCalledWith("Ser", null, "nabial");
+});
+
+test("zdjęcie z galerii też można dołączyć", async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: "file:///gallery/jogurt.jpg", width: 800, height: 600 }],
+  });
+  const { onAdd, user } = await setup();
+  answerAlertWith("Z galerii");
+  await user.press(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
+  expect(await screen.findByRole("button", { name: "Usuń dołączone zdjęcie" })).toBeOnTheScreen();
+
+  await user.type(screen.getByLabelText("Co kupić?"), "Jogurt");
+  await user.press(screen.getByRole("button", { name: "Dodaj" }));
+  expect(onAdd).toHaveBeenCalledWith("Jogurt", null, "nabial", "file:///gallery/jogurt.jpg");
+});
+
+test("anulowanie galerii niczego nie dołącza", async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({ canceled: true, assets: null });
+  const { user } = await setup();
+  answerAlertWith("Z galerii");
+  await user.press(screen.getByRole("button", { name: "Dołącz zdjęcie" }));
+  expect(screen.getByRole("button", { name: "Dołącz zdjęcie" })).toBeOnTheScreen();
 });

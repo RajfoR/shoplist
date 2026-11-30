@@ -5,8 +5,8 @@ import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextIn
 import { useColors, type Colors } from "../theme";
 import { Avatar } from "./Avatar";
 import { CategoryPicker } from "./CategoryPicker";
-import { PhotoCapture } from "./PhotoCapture";
 import { PhotoViewer } from "./PhotoViewer";
+import { usePhotoPicker } from "./usePhotoPicker";
 
 export interface ItemRowProps {
   item: Item;
@@ -29,22 +29,8 @@ export function ItemRow(props: ItemRowProps) {
   const { item, onToggle, onUpdate, onDelete, author, photoUri, onPhoto, onRemovePhoto, uploading } = props;
   const c = useColors();
   const [editing, setEditing] = useState(false);
-  const [capturing, setCapturing] = useState(false);
   const [viewing, setViewing] = useState(false);
-
-  const sendPhoto = (uri: string) => {
-    setCapturing(false);
-    onPhoto?.(item.id, uri);
-  };
-
-  const capture = (
-    <PhotoCapture
-      visible={capturing}
-      itemName={item.name}
-      onTaken={sendPhoto}
-      onClose={() => setCapturing(false)}
-    />
-  );
+  const photo = usePhotoPicker(item.name, (uri) => onPhoto?.(item.id, uri));
 
   if (editing) {
     return (
@@ -59,16 +45,24 @@ export function ItemRow(props: ItemRowProps) {
             if (Object.keys(patch).length > 0) onUpdate(item.id, patch);
           }}
           onDelete={() => onDelete(item.id)}
-          onPhoto={
+          onTakePhoto={
             onPhoto
               ? () => {
                   setEditing(false);
-                  setCapturing(true);
+                  photo.takePhoto();
+                }
+              : undefined
+          }
+          onPickPhoto={
+            onPhoto
+              ? () => {
+                  setEditing(false);
+                  void photo.pickFromGallery();
                 }
               : undefined
           }
         />
-        {capture}
+        {photo.cameraModal}
       </>
     );
   }
@@ -137,7 +131,7 @@ export function ItemRow(props: ItemRowProps) {
           }
         />
       )}
-      {capture}
+      {photo.cameraModal}
     </View>
   );
 }
@@ -167,13 +161,15 @@ interface ItemEditorProps {
   item: Item;
   colors: Colors;
   hasPhoto: boolean;
-  onPhoto?: () => void;
+  onTakePhoto?: () => void;
+  onPickPhoto?: () => void;
   onSave: (patch: ItemUpdate) => void;
   onCancel: () => void;
   onDelete: () => void;
 }
 
-function ItemEditor({ item, colors: c, hasPhoto, onPhoto, onSave, onCancel, onDelete }: ItemEditorProps) {
+function ItemEditor(props: ItemEditorProps) {
+  const { item, colors: c, hasPhoto, onTakePhoto, onPickPhoto, onSave, onCancel, onDelete } = props;
   const [name, setName] = useState(item.name);
   const [quantity, setQuantity] = useState(item.quantity ?? "");
   const [category, setCategory] = useState(item.category);
@@ -215,14 +211,25 @@ function ItemEditor({ item, colors: c, hasPhoto, onPhoto, onSave, onCancel, onDe
         />
       </View>
       <CategoryPicker value={category} onChange={setCategory} />
-      {onPhoto && (
-        <Pressable
-          onPress={onPhoto}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.photoButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={[styles.action, { color: c.ink }]}>📷 {hasPhoto ? "Zmień zdjęcie" : "Zrób zdjęcie"}</Text>
-        </Pressable>
+      {onTakePhoto && onPickPhoto && (
+        // Dwa widoczne przyciski zamiast jednego z pytaniem: w edycji jest miejsce,
+        // a użytkownik od razu widzi obie drogi (jedno dotknięcie mniej).
+        <View style={styles.photoButtons}>
+          <Pressable
+            onPress={onTakePhoto}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.photoButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.action, { color: c.ink }]}>📷 {hasPhoto ? "Nowe zdjęcie" : "Zrób zdjęcie"}</Text>
+          </Pressable>
+          <Pressable
+            onPress={onPickPhoto}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.photoButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text style={[styles.action, { color: c.ink }]}>🖼️ Z galerii</Text>
+          </Pressable>
+        </View>
       )}
       <View style={styles.editorActions}>
         <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button">
@@ -245,6 +252,7 @@ const styles = StyleSheet.create({
   main: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingLeft: 18 },
   thumb: { width: 40, height: 40, borderRadius: 8 },
   center: { alignItems: "center", justifyContent: "center" },
+  photoButtons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   photoButton: {
     alignSelf: "flex-start",
     minHeight: 42,

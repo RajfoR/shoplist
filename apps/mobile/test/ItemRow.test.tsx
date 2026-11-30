@@ -1,8 +1,11 @@
 import type { Item } from "@shoplist/api-client";
 import { render, screen, userEvent } from "@testing-library/react-native";
+import * as ImagePicker from "expo-image-picker";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ItemRow } from "../src/components/ItemRow";
+
+jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 
 function item(overrides: Partial<Item> = {}): Item {
   return {
@@ -139,4 +142,22 @@ test("w edycji jest przycisk zdjęcia, gdy można je dodać", async () => {
   );
   await user.longPress(screen.getByRole("checkbox"));
   expect(screen.getByRole("button", { name: "📷 Zrób zdjęcie" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "🖼️ Z galerii" })).toBeOnTheScreen();
+});
+
+test("zdjęcie z galerii w edycji trafia do onPhoto", async () => {
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+    canceled: false,
+    assets: [{ uri: "file:///gallery/mleko.jpg", width: 800, height: 600 }],
+  });
+  const onPhoto = jest.fn();
+  const user = userEvent.setup();
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemRow item={item()} onToggle={jest.fn()} onUpdate={jest.fn()} onDelete={jest.fn()} onPhoto={onPhoto} />
+    </SafeAreaProvider>,
+  );
+  await user.longPress(screen.getByRole("checkbox"));
+  await user.press(screen.getByRole("button", { name: "🖼️ Z galerii" }));
+  expect(onPhoto).toHaveBeenCalledWith("item-1", "file:///gallery/mleko.jpg");
 });

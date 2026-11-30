@@ -5,7 +5,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 
 import type { Colors } from "../theme";
 import { CategoryPicker } from "./CategoryPicker";
-import { PhotoCapture } from "./PhotoCapture";
+import { usePhotoPicker } from "./usePhotoPicker";
 
 /**
  * Dolny pasek dodawania: skaner, kategoria, nazwa (z aparatem w środku), ilość, „+”.
@@ -25,7 +25,7 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
   // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
+  const photo = usePhotoPicker(name.trim() || "nowy produkt", setPhotoUri);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const changeName = (value: string) => {
@@ -96,7 +96,7 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
           </Pressable>
         ) : (
           <Pressable
-            onPress={() => setCapturing(true)}
+            onPress={photo.choose}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Dołącz zdjęcie"
@@ -132,15 +132,7 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
         <Text style={[styles.plus, { color: c.paper }]}>+</Text>
       </Pressable>
 
-      <PhotoCapture
-        visible={capturing}
-        itemName={name.trim() || "nowy produkt"}
-        onTaken={(uri) => {
-          setCapturing(false);
-          setPhotoUri(uri);
-        }}
-        onClose={() => setCapturing(false)}
-      />
+      {photo.cameraModal}
     </View>
   );
 }
