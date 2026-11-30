@@ -1,4 +1,5 @@
 import { useHeaderHeight } from "@react-navigation/elements";
+import { File } from "expo-file-system";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { groupByCategory, useAuth, useList, type ConnectionStatus } from "@shoplist/core";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -280,9 +281,13 @@ export function ListScreen({ route, navigation }: Props) {
   );
 }
 
-/** React Native wysyła plik z dysku jako {uri, name, type} w FormData (w przeglądarce byłby to File). */
-function photoFile(uri: string) {
-  return { uri, name: "photo.jpg", type: "image/jpeg" };
+/**
+ * Plik zdjęcia do FormData. Expo SDK 58 podmienia globalny `fetch` na `expo/fetch`, który
+ * nie obsługuje starego formatu React Native `{uri, name, type}` ("Unsupported FormDataPart
+ * implementation"). `File` z expo-file-system ma `bytes()`, `name` i `type`, więc działa.
+ */
+function photoFile(uri: string): File {
+  return new File(uri);
 }
 
 /** Pusty stan w karcie: ten sam układ co na webie (ikona, pogrubiony tytuł, podpowiedź). */
