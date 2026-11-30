@@ -93,3 +93,50 @@ test("zmiana kategorii w edycji wysyła tylko category", async () => {
   await user.press(screen.getByRole("button", { name: "Zapisz" }));
   expect(onUpdate).toHaveBeenCalledWith("item-1", { category: "napoje" });
 });
+
+test("miniatura zdjęcia otwiera podgląd, z którego można usunąć zdjęcie", async () => {
+  const onRemovePhoto = jest.fn();
+  const user = userEvent.setup();
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemRow
+        item={item({ photo: "k.jpg" })}
+        onToggle={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+        photoUri="http://api/photos/k.jpg"
+        onRemovePhoto={onRemovePhoto}
+      />
+    </SafeAreaProvider>,
+  );
+  await user.press(screen.getByLabelText("Pokaż zdjęcie: Mleko"));
+  expect(screen.getByLabelText("Zdjęcie produktu Mleko")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Usuń zdjęcie" }));
+  expect(onRemovePhoto).toHaveBeenCalledWith("item-1");
+});
+
+test("kto dodał: kółko z inicjałami osoby", async () => {
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemRow
+        item={item()}
+        onToggle={jest.fn()}
+        onUpdate={jest.fn()}
+        onDelete={jest.fn()}
+        author={{ id: "u-ania", display_name: "Ania Kowalska", is_guest: true }}
+      />
+    </SafeAreaProvider>,
+  );
+  expect(screen.getByText("AK")).toBeOnTheScreen();
+});
+
+test("w edycji jest przycisk zdjęcia, gdy można je dodać", async () => {
+  const user = userEvent.setup();
+  await render(
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <ItemRow item={item()} onToggle={jest.fn()} onUpdate={jest.fn()} onDelete={jest.fn()} onPhoto={jest.fn()} />
+    </SafeAreaProvider>,
+  );
+  await user.longPress(screen.getByRole("checkbox"));
+  expect(screen.getByRole("button", { name: "📷 Zrób zdjęcie" })).toBeOnTheScreen();
+});
