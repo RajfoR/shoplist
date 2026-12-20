@@ -45,8 +45,11 @@ export interface ListViewProps {
   initialShareOpen?: boolean;
   /** Dla Storybooka: arkusz osób otwarty od razu. */
   initialMembersOpen?: boolean;
+  /** „Cofnij” po usunięciu: przywraca produkt z kosza. */
+  onRestore?: (item: Item) => void;
   /** Historia listy do podpowiedzi przy dodawaniu. */
   suggestions?: Suggestion[];
+  onClearSuggestions?: () => void;
   /** Właściciel generuje nowy link zaproszenia (stary przestaje działać). */
   onResetShareLink?: () => void;
   /** Właściciel odbiera komuś dostęp. */
@@ -63,9 +66,13 @@ export function ListView(props: ListViewProps) {
   const [shareOpen, setShareOpen] = useState(props.initialShareOpen ?? false);
   const [membersOpen, setMembersOpen] = useState(props.initialMembersOpen ?? false);
   const [renaming, setRenaming] = useState(false);
-  // Usunięty produkt znika od razu, ale do serwera idzie dopiero po czasie na „Cofnij”.
-  const undo = useUndoableDelete<Item>((item) => props.onDelete(item.id));
-  const items = undo.pending ? list.items.filter((i) => i.id !== undo.pending?.id) : list.items;
+  // Usunięcie idzie do serwera od razu (u innych znika w tej samej chwili), a „Cofnij”
+  // przywraca produkt z kosza na serwerze.
+  const undo = useUndoableDelete<Item>(
+    (item) => props.onDelete(item.id),
+    (item) => props.onRestore?.(item),
+  );
+  const items = list.items;
 
   // Do kupienia na górze, pogrupowane według alejek w sklepie. Kupione zjeżdżają niżej.
   const toBuy = groupByCategory(items.filter((i) => !i.checked));
@@ -116,6 +123,7 @@ export function ListView(props: ListViewProps) {
           <ListMenu
             isOwner={isOwner}
             onRename={() => setRenaming(true)}
+            onClearSuggestions={props.suggestions?.length ? props.onClearSuggestions : undefined}
             onDeleteList={() => {
               if (window.confirm(`Usunąć listę „${list.name}” u wszystkich osób?`)) props.onDeleteList();
             }}
@@ -191,9 +199,11 @@ export function ListView(props: ListViewProps) {
         {undo.pending && (
           <div className="toast" role="status">
             <span className="toast__text">Usunięto: {undo.pending.name}</span>
-            <button type="button" className="text-button toast__action" onClick={undo.undo}>
-              Cofnij
-            </button>
+            {props.onRestore && (
+              <button type="button" className="text-button toast__action" onClick={undo.undo}>
+                Cofnij
+              </button>
+            )}
           </div>
         )}
         {/* Bez photoUrl zdjęcia są wyłączone (np. w części stories), więc nie ma też aparatu. */}
@@ -202,6 +212,8 @@ export function ListView(props: ListViewProps) {
           allowPhoto={Boolean(props.photoUrl)}
           suggestions={props.suggestions}
           onList={toBuyNames}
+          items={items}
+          onMerge={(id, quantity) => props.onUpdate(id, { quantity })}
         />
       </div>
 

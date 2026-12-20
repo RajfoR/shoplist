@@ -65,11 +65,13 @@ export function ListScreen({ listId }: { listId: string }) {
       onToggle={(id) => void list.toggleItem(id)}
       onUpdate={(id, patch) => void list.updateItem(id, patch)}
       onDelete={(id) => void list.deleteItem(id)}
+      onRestore={(item) => void list.restoreItem(item)}
       onRename={(name) => void list.renameList(name)}
       onDeleteList={() => void list.deleteList()}
       onRemoveMember={(id) => void list.removeMember(id)}
       onResetShareLink={() => void list.resetShareToken()}
       suggestions={list.suggestions}
+      onClearSuggestions={() => void list.clearSuggestions()}
       photoUrl={list.photoUrl}
       onPhoto={(id, file) => void list.setPhoto(id, file)}
       uploading={list.uploading}

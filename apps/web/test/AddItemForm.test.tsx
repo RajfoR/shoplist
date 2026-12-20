@@ -169,3 +169,60 @@ describe("inteligentne dodawanie", () => {
     expect(onAdd).toHaveBeenCalledWith("Mleko", "2 l", "nabial");
   });
 });
+
+test("ten sam produkt na liście: „Dołóż” zwiększa ilość zamiast tworzyć duplikat", async () => {
+  const onAdd = jest.fn();
+  const onMerge = jest.fn();
+  const items = [
+    {
+      id: "p1", list_id: "l", name: "Piwa", quantity: "8", category: "napoje" as const, photo: null,
+      checked: false, version: 1, created_by: null, created_at: "", updated_at: "",
+    },
+  ];
+  render(<AddItemForm onAdd={onAdd} items={items} onMerge={onMerge} />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Co kupić?"), "jedno piwo");
+  expect(screen.getByText(/Już na liście: Piwa/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Dołóż" }));
+  expect(onMerge).toHaveBeenCalledWith("p1", "9");
+  expect(onAdd).not.toHaveBeenCalled();
+});
+
+describe("dokładanie do produktu z jednostką („Jabłka 2 kg”)", () => {
+  const items = [
+    {
+      id: "j1", list_id: "l", name: "Jabłka", quantity: "2 kg", category: "owoce_warzywa" as const, photo: null,
+      checked: false, version: 1, created_by: null, created_at: "", updated_at: "",
+    },
+  ];
+
+  test("„jabłka 2” przejmuje kilogramy: 2 kg → 4 kg", async () => {
+    const onMerge = jest.fn();
+    render(<AddItemForm onAdd={jest.fn()} items={items} onMerge={onMerge} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Co kupić?"), "jabłka 2");
+    expect(screen.getByText("2 kg → 4 kg")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Dołóż" }));
+    expect(onMerge).toHaveBeenCalledWith("j1", "4 kg");
+  });
+
+  test("same „jabłka” to ten sam produkt: OK nic nie zmienia", async () => {
+    const onMerge = jest.fn();
+    const onAdd = jest.fn();
+    render(<AddItemForm onAdd={onAdd} items={items} onMerge={onMerge} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Co kupić?"), "jabłka");
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(onMerge).not.toHaveBeenCalled();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Co kupić?")).toHaveProperty("value", "");
+  });
+
+  test("inna jednostka („3 szt.”) to osobna pozycja", async () => {
+    const onAdd = jest.fn();
+    render(<AddItemForm onAdd={onAdd} items={items} onMerge={jest.fn()} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Co kupić?"), "jabłka 3 szt{Enter}");
+    expect(onAdd).toHaveBeenCalledWith("Jabłka", "3 szt.", "owoce_warzywa");
+  });
+});

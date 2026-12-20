@@ -20,6 +20,7 @@ export function applyEvent(state: ListDetail, event: ListEvent): ListDetail | nu
   switch (event.type) {
     case "item.created":
     case "item.updated":
+    case "item.restored":
       return { ...state, items: upsertItem(state.items, event.data) };
     case "item.deleted":
       return { ...state, items: state.items.filter((i) => i.id !== event.data.id) };

@@ -81,7 +81,7 @@ const KEYWORDS: Record<Exclude<Category, "inne">, string[]> = {
   mrozonki: ["mrozon", "lody", "lodow", "frytki"],
   napoje: [
     "wod", "sok", "cola", "coca", "pepsi", "napoj", "piw", "wino", "wina", "energetyk",
-    "lemoniad", "kompot", "oranzad", "tonik", "sprite", "fanta", "nektar",
+    "lemoniad", "kompot", "oranzad", "tonik", "sprite", "fanta", "nektar", "7up", "mirind",
   ],
   slodycze: [
     "czekolad", "cukierk", "baton", "ciastk", "ciasto", "wafel", "wafl", "chips", "paluszk",

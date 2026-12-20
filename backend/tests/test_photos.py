@@ -1,5 +1,6 @@
 import asyncio
 import io
+from datetime import timedelta
 
 from PIL import Image
 from sqlalchemy import select
@@ -113,10 +114,16 @@ def test_replacing_and_removing_photo_cleans_up(client, alice, shared_list):
     assert stored_photos() == []
 
 
-def test_deleting_item_deletes_photo(client, alice, shared_list):
+def test_deleted_item_keeps_photo_until_trash_expires(client, alice, shared_list, monkeypatch):
     item = new_item(client, shared_list["id"], alice)
     upload(client, item["id"], image_bytes(), alice)
     client.delete(f"/items/{item['id']}", headers=h(alice))
+    # W koszu: zdjęcie czeka na ewentualne „Cofnij”.
+    assert len(stored_photos()) == 1
+    # Po czasie kosz się czyści (przy następnym usunięciu na tej liście) razem ze zdjęciem.
+    monkeypatch.setattr("app.routers.items.TRASH_TTL", timedelta(0))
+    other = new_item(client, shared_list["id"], alice, "Inny")
+    client.delete(f"/items/{other['id']}", headers=h(alice))
     assert stored_photos() == []
 
 

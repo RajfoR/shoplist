@@ -20,6 +20,7 @@ const meta = {
     onDeleteList: fn(),
     onRemoveMember: fn(),
     onResetShareLink: fn(),
+    onRestore: fn(),
     suggestions,
     onDismissError: fn(),
     onDismissNotice: fn(),

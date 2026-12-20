@@ -905,6 +905,30 @@ p {
   color: var(--muted);
 }
 
+/* Szybkie usuwanie: tylko z myszą, pojawia się po najechaniu na wiersz albo przy fokusie
+   z klawiatury. Na dotyku go nie ma (łatwo trafić przypadkiem). */
+.item__quick-delete {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item__quick-delete {
+    display: grid;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .item:hover .item__quick-delete,
+  .item__quick-delete:focus-visible {
+    opacity: 1;
+  }
+
+  .item__quick-delete:hover {
+    color: var(--marker);
+  }
+}
+
 .item__edit {
   flex: none;
   opacity: 0.55;
@@ -1137,6 +1161,11 @@ p {
   animation: chip-in 160ms ease-out both;
 }
 
+.add-item__preview--merge {
+  color: var(--pending);
+  background: color-mix(in srgb, var(--pending) 14%, transparent);
+}
+
 .add-item__preview-qty {
   font-weight: 500;
   opacity: 0.8;
@@ -1152,6 +1181,24 @@ p {
   scrollbar-width: none;
   /* Zanikanie przy prawej krawędzi: widać, że można przewinąć. */
   mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+/* Mysz (komputer): chipy zawijają się do drugiego wiersza, wszystkie widać od razu.
+   Telefon zostaje przy przesuwaniu palcem. */
+@media (hover: hover) and (pointer: fine) {
+  .page--list {
+    padding-bottom: calc(220px + env(safe-area-inset-bottom)); /* dwa wiersze chipów */
+  }
+
+  .add-item__tools {
+    align-items: flex-start;
+  }
+
+  .suggestions {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
 }
 
 .suggestions::-webkit-scrollbar {

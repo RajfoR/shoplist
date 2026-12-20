@@ -58,10 +58,12 @@ export function ListScreen({ route, navigation }: Props) {
     toggleItem,
     updateItem,
     deleteItem,
+    restoreItem,
     deleteList,
     removeMember,
     resetShareToken,
     suggestions,
+    clearSuggestions,
     setPhoto,
     removePhoto,
     clearChecked,
@@ -71,14 +73,20 @@ export function ListScreen({ route, navigation }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
-  // Usunięty produkt znika od razu, a do serwera idzie po czasie na „Cofnij” (jak na webie).
-  const undo = useUndoableDelete<Item>((item) => void deleteItem(item.id));
+  // Usunięcie idzie do serwera od razu (u innych znika w tej samej chwili), „Cofnij” przywraca z kosza.
+  const undo = useUndoableDelete<Item>(
+    (item) => void deleteItem(item.id),
+    (item) => void restoreItem(item),
+  );
 
   // Nagłówek: tytuł nadąża za zmianą nazwy (także zrobioną przez kogoś innego),
   // a po prawej przycisk zaproszenia, gdy lista jest już wczytana.
   const listName = list?.name;
   const loaded = list !== null;
   const confirmDeleteRef = useRef<() => void>(() => undefined);
+  const clearSuggestionsRef = useRef<() => void>(() => undefined);
+  clearSuggestionsRef.current = () => void clearSuggestions();
+  const hasSuggestions = suggestions.length > 0;
   const canDelete = list !== null && user !== null && list.owner_id === user.id;
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -89,12 +97,17 @@ export function ListScreen({ route, navigation }: Props) {
               <Pressable onPress={() => setInviteOpen(true)} hitSlop={10} accessibilityRole="button">
                 <Text style={[styles.headerButton, { color: c.ink }]}>Zaproś</Text>
               </Pressable>
-              {/* Menu „⋯”: usuwanie listy schowane, żeby nie trafić w nie przypadkiem. */}
-              {canDelete && (
+              {/* Menu „⋯”: rzadkie akcje (usuwanie listy) schowane, żeby nie trafić w nie przypadkiem. */}
+              {(canDelete || hasSuggestions) && (
                 <Pressable
                   onPress={() =>
                     Alert.alert(listName ?? "Lista", undefined, [
-                      { text: "Usuń listę", style: "destructive", onPress: () => confirmDeleteRef.current() },
+                      ...(hasSuggestions
+                        ? [{ text: "Wyczyść podpowiedzi", onPress: () => clearSuggestionsRef.current() }]
+                        : []),
+                      ...(canDelete
+                        ? [{ text: "Usuń listę", style: "destructive" as const, onPress: () => confirmDeleteRef.current() }]
+                        : []),
                       { text: "Anuluj", style: "cancel" },
                     ])
                   }
@@ -109,7 +122,7 @@ export function ListScreen({ route, navigation }: Props) {
           )
         : undefined,
     });
-  }, [navigation, listName, loaded, canDelete, c.ink]);
+  }, [navigation, listName, loaded, canDelete, hasSuggestions, c.ink]);
 
   // Gdy klawiatura jest otwarta, zasłania pasek nawigacji systemu, więc dolny margines
   // na ten pasek (insets.bottom) robiłby pustą dziurę między polem a klawiaturą.
@@ -164,7 +177,7 @@ export function ListScreen({ route, navigation }: Props) {
 
   // Do kupienia na górze, pogrupowane według alejek w sklepie (kolejność z core).
   // Kupione zjeżdżają niżej do jednej sekcji „W koszyku”.
-  const items = undo.pending ? list.items.filter((i) => i.id !== undo.pending?.id) : list.items;
+  const items = list.items;
   const toBuy = groupByCategory(items.filter((i) => !i.checked));
   const inCart = items.filter((i) => i.checked);
   const sections = [
@@ -304,6 +317,8 @@ export function ListScreen({ route, navigation }: Props) {
           colors={c}
           suggestions={suggestions}
           onList={items.filter((i) => !i.checked).map((i) => i.name)}
+          items={items}
+          onMerge={(id, quantity) => void updateItem(id, { quantity })}
           onAdd={(name, qty, category, photoUri) =>
             void addItem(name, qty, category, photoUri ? photoFile(photoUri) : undefined)
           }

@@ -134,3 +134,19 @@ test("chip „Często kupujesz” dodaje produkt jednym dotknięciem", async () 
   await user.press(screen.getByRole("button", { name: "Dodaj Mleko, 2 l" }));
   expect(onAdd).toHaveBeenCalledWith("Mleko", "2 l", "nabial");
 });
+
+test("ten sam produkt na liście: „Dołóż” zwiększa ilość zamiast duplikatu", async () => {
+  const onMerge = jest.fn();
+  const items = [
+    {
+      id: "p1", list_id: "l", name: "Piwa", quantity: "8", category: "napoje" as const, photo: null,
+      checked: false, version: 1, created_by: null, created_at: "", updated_at: "",
+    },
+  ];
+  const { onAdd, user } = await setup({ items, onMerge });
+  await user.type(screen.getByLabelText("Co kupić?"), "jedno piwo");
+  expect(screen.getByText(/Już na liście: Piwa/)).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Dołóż" }));
+  expect(onMerge).toHaveBeenCalledWith("p1", "9");
+  expect(onAdd).not.toHaveBeenCalled();
+});

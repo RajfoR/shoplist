@@ -194,3 +194,17 @@ Rozbiór tekstu („2 kg pomidorów” → nazwa, ilość, kategoria) robi klien
 `PATCH /items/{id}` ze zmianą `name` lub `category` aktualizuje historię: wpis starej nazwy
 wskazuje na nową nazwę i kategorię, nowa nazwa też trafia do historii. `SuggestionOut` ma `name_key`,
 po którym klient rozpoznaje stare (np. odmienione) formy.
+
+## Czyszczenie podpowiedzi
+
+`DELETE /lists/{id}/suggestions` → `204`, dowolny członek. Usuwa historię listy; produkty zostają.
+Dokładanie do istniejącego produktu („piwo” przy „Piwa 8”) to zwykły `PATCH /items/{id}` z nową
+`quantity`, liczony po stronie klienta (`mergeQuantity` w `@shoplist/core`).
+
+## Kosz i „Cofnij”
+
+`DELETE /items/{id}` nie kasuje wiersza, tylko ustawia `deleted_at` (produkt znika ze wszystkich
+odpowiedzi i liczników, serwer wysyła `item.deleted`). `POST /items/{id}/restore` → `ItemOut`
+w ciągu 10 minut (`TRASH_TTL`), później `410`. Serwer wysyła `item.restored` z całym produktem,
+a klient zdejmuje „nagrobek” tego id. Starsze wpisy kosza (i ich zdjęcia) znikają przy kolejnym
+usunięciu na tej liście.

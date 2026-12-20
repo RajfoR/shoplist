@@ -1,12 +1,14 @@
 import uuid
+from datetime import timedelta
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.access import get_item_for_member
 from app.auth import current_user
 from app.db import get_session
-from app.models import User
+from app.models import Item, User, utcnow
 from app.realtime import manager
 from app.routers.lists import learn_correction, touch_list
 from app.schemas import ItemOut, ItemUpdate
@@ -42,16 +44,47 @@ async def update_item(
     return out
 
 
+# Jak długo usunięty produkt czeka w koszu na „Cofnij”. Toast pokazuje się 5 s,
+# zapas jest na wolne łącze i na to, że ktoś kliknie w ostatniej chwili.
+TRASH_TTL = timedelta(minutes=10)
+
+
 @router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_item(
     item_id: uuid.UUID,
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
+    """Do kosza: u wszystkich znika od razu, a przez TRASH_TTL można go przywrócić."""
     item = await get_item_for_member(session, item_id, user.id)
     list_id = item.list_id
-    await session.delete(item)  # zdjęcie usuwa baza (ON DELETE CASCADE)
+    now = utcnow()
+    item.deleted_at = now
+    item.version += 1
+    # Przy okazji sprzątamy stary kosz tej listy (zdjęcia usuwa baza: ON DELETE CASCADE).
+    await session.execute(
+        delete(Item).where(Item.list_id == list_id, Item.deleted_at < now - TRASH_TTL)
+    )
     await touch_list(session, list_id)
     await session.commit()
     await manager.publish(list_id, "item.deleted", {"id": str(item_id)}, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/items/{item_id}/restore", response_model=ItemOut)
+async def restore_item(
+    item_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ItemOut:
+    """„Cofnij”: produkt wraca u wszystkich, ze zdjęciem i wszystkimi danymi."""
+    item = await get_item_for_member(session, item_id, user.id, deleted=True)
+    if item.deleted_at is not None and item.deleted_at < utcnow() - TRASH_TTL:
+        raise HTTPException(status.HTTP_410_GONE, "Too late to restore")
+    item.deleted_at = None
+    item.version += 1
+    await touch_list(session, item.list_id)
+    await session.commit()
+    out = ItemOut.model_validate(item)
+    await manager.publish(item.list_id, "item.restored", out, user.id)
+    return out

@@ -90,6 +90,9 @@ class Item(Base):
     )
     created_at: Mapped[datetime] = created_col()
     updated_at: Mapped[datetime] = updated_col()
+    # Kosz: usunięty produkt znika u wszystkich od razu, ale przez chwilę da się go przywrócić
+    # („Cofnij”). NULL = produkt na liście.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Photo(Base):

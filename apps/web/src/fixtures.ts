@@ -73,4 +73,8 @@ export const suggestions: Suggestion[] = [
   { name: "Chleb żytni", category: "pieczywo", quantity: null, uses: 6 },
   { name: "Kawa", category: "spizarnia", quantity: null, uses: 4 },
   { name: "Woda", category: "napoje", quantity: "6 but.", uses: 3 },
+  // Wpisy sprzed nowego parsera: chipy pokazują je po nowemu („iPhone”, „Mydła”), „Osiem” znika.
+  { name_key: "iphona", name: "Iphona", category: "inne", quantity: "1szt", uses: 2 },
+  { name_key: "osiem", name: "Osiem", category: "inne", quantity: null, uses: 2 },
+  { name_key: "mydel", name: "Mydeł", category: "inne", quantity: "8", uses: 1 },
 ];

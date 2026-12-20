@@ -1,8 +1,10 @@
-import type { Category } from "@shoplist/api-client";
+import type { Category, Item } from "@shoplist/api-client";
 import {
   categoryInfo,
   DEFAULT_CATEGORY,
+  findDuplicate,
   guessCategory,
+  mergeQuantity,
   nameKey,
   parseItemInput,
   suggest,
@@ -25,9 +27,13 @@ export interface AddItemFormProps {
   suggestions?: Suggestion[];
   /** Nazwy produktów, które już czekają na liście (tych nie podpowiadamy). */
   onList?: string[];
+  /** Produkty na liście: wpisanie tego samego („piwo” przy „Piwa 8”) dokłada ilość zamiast duplikatu. */
+  items?: Item[];
+  onMerge?: (id: string, quantity: string) => void;
 }
 
-export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions = [], onList = [] }: AddItemFormProps) {
+export function AddItemForm(props: AddItemFormProps) {
+  const { onAdd, disabled, allowPhoto = false, suggestions = [], onList = [], items = [], onMerge } = props;
   const [name, setName] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   // Po ręcznym wyborze kategorii przestajemy ją zgadywać: wybór użytkownika wygrywa.
@@ -40,6 +46,19 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
   const parsed = parseItemInput(name, suggestions);
   const single = parsed.length === 1 ? parsed[0]! : null;
   const chips = suggest(name, suggestions, onList);
+  // Ten sam produkt już czeka na liście: „Dołóż” zamiast drugiego wiersza (bez zdjęcia,
+  // bo zdjęcie dotyczy nowego produktu).
+  const found = single && onMerge && !photo ? findDuplicate(single.name, items) : undefined;
+  const merged = found ? mergeQuantity(found.quantity, single!.quantity) : null;
+  // Niezgodne jednostki („3 szt.” przy „2 kg”): to raczej osobna pozycja, więc zwykłe „Dodaj”.
+  const duplicate = found && (merged !== null || single!.quantity === null) ? found : undefined;
+  const mergeOrAdd = (p: { name: string; quantity: string | null; category: Category }) => {
+    const dup = onMerge ? findDuplicate(p.name, items) : undefined;
+    const next = dup ? mergeQuantity(dup.quantity, p.quantity) : null;
+    if (dup && next !== null) onMerge?.(dup.id, next);
+    else if (dup && p.quantity === null) return; // „jabłka” przy „Jabłka 2 kg”: już jest, nic nie robimy
+    else onAdd(p.name, p.quantity, p.category);
+  };
 
   const changeName = (value: string) => {
     setName(value);
@@ -50,6 +69,8 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
   };
 
   // Po dodaniu fokus zostaje w polu: kilka rzeczy pod rząd bez dotykania ekranu.
+  const submitLabel = duplicate ? (merged !== null ? "Dołóż" : "OK") : "Dodaj";
+
   const reset = () => {
     setName("");
     setCategory(DEFAULT_CATEGORY);
@@ -69,13 +90,13 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
     if (parsed.length === 0) return;
     if (parsed.length > 1) {
       // Wklejona lista: każdy produkt z własną ilością i zgadniętą kategorią.
-      for (const p of parsed) onAdd(p.name, p.quantity, p.category);
+      for (const p of parsed) mergeOrAdd(p);
       reset();
       return;
     }
     const item = single!;
     if (photo) onAdd(item.name, item.quantity, category, photo);
-    else onAdd(item.name, item.quantity, category);
+    else mergeOrAdd({ ...item, category });
     reset();
   };
 
@@ -99,14 +120,31 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
             disabled={disabled}
           />
         )}
-        {single && (single.quantity || nameKey(single.name) !== nameKey(name)) && (
+        {duplicate ? (
+          <span className="add-item__preview add-item__preview--merge" aria-live="polite">
+            Już na liście: {duplicate.name}
+            {merged !== null ? (
+              <span className="add-item__preview-qty">
+                {duplicate.quantity ?? "bez ilości"} → {merged}
+              </span>
+            ) : (
+              duplicate.quantity && <span className="add-item__preview-qty">{duplicate.quantity}</span>
+            )}
+          </span>
+        ) : single && (single.quantity || nameKey(single.name) !== nameKey(name)) && (
           <span className="add-item__preview" aria-live="polite">
             {single.name}
             {single.quantity && <span className="add-item__preview-qty">{single.quantity}</span>}
           </span>
         )}
         {chips.length > 0 && (
-          <div className="suggestions" role="group" aria-label={name.trim() ? "Podpowiedzi" : "Często kupujesz"}>
+          <div
+            className="suggestions"
+            // Kółko myszy przewija pasek w poziomie (na komputerze nie ma gestu przesunięcia).
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+            }}
+            role="group" aria-label={name.trim() ? "Podpowiedzi" : "Często kupujesz"}>
             {!name.trim() && <span className="suggestions__label">Często:</span>}
             {chips.map((s) => (
               <button
@@ -153,8 +191,8 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
           )}
         </div>
         {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce). Ilości nie ma w osobnym polu: piszesz ją w nazwie („2 kg jabłek”). */}
-        <button type="submit" className="button add-item__submit" disabled={disabled || parsed.length === 0} aria-label="Dodaj">
-          <span className="add-item__submit-text">Dodaj</span>
+        <button type="submit" className="button add-item__submit" disabled={disabled || parsed.length === 0} aria-label={submitLabel}>
+          <span className="add-item__submit-text">{submitLabel}</span>
           <span className="add-item__submit-plus" aria-hidden>
             +
           </span>

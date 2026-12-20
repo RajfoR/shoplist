@@ -61,3 +61,12 @@ def test_correction_teaches_history(client, alice, shared_list):
 def test_new_categories_are_accepted(client, alice, shared_list):
     for category in ["zdrowie", "zwierzeta", "elektronika"]:
         add(client, shared_list["id"], alice, f"Produkt {category}", category=category)
+
+
+def test_clear_suggestions(client, alice, bob, shared_list):
+    list_id = shared_list["id"]
+    add(client, list_id, alice, "Mleko", category="nabial")
+    assert client.delete(f"/lists/{list_id}/suggestions", headers=h(bob)).status_code == 204
+    assert client.get(f"/lists/{list_id}/suggestions", headers=h(alice)).json() == []
+    # Produkty na liście zostają.
+    assert len(client.get(f"/lists/{list_id}", headers=h(alice)).json()["items"]) == 1

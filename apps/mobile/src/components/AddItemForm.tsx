@@ -1,8 +1,10 @@
-import type { Category } from "@shoplist/api-client";
+import type { Category, Item } from "@shoplist/api-client";
 import {
   categoryInfo,
   DEFAULT_CATEGORY,
+  findDuplicate,
   guessCategory,
+  mergeQuantity,
   nameKey,
   parseItemInput,
   suggest,
@@ -30,9 +32,13 @@ export interface AddItemFormProps {
   suggestions?: Suggestion[];
   /** Nazwy produktów, które już czekają na liście (tych nie podpowiadamy). */
   onList?: string[];
+  /** Produkty na liście: ten sam produkt („piwo” przy „Piwa 8”) dokłada ilość zamiast duplikatu. */
+  items?: Item[];
+  onMerge?: (id: string, quantity: string) => void;
 }
 
-export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList = [] }: AddItemFormProps) {
+export function AddItemForm(props: AddItemFormProps) {
+  const { colors: c, onAdd, onScan, suggestions = [], onList = [], items = [], onMerge } = props;
   const [name, setName] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
@@ -46,6 +52,17 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
   const parsed = parseItemInput(name, suggestions);
   const single = parsed.length === 1 ? parsed[0]! : null;
   const chips = suggest(name, suggestions, onList);
+  const found = single && onMerge && !photoUri ? findDuplicate(single.name, items) : undefined;
+  const merged = found ? mergeQuantity(found.quantity, single!.quantity) : null;
+  // Niezgodne jednostki („3 szt.” przy „2 kg”): osobna pozycja, zwykłe „Dodaj” (jak na webie).
+  const duplicate = found && (merged !== null || single!.quantity === null) ? found : undefined;
+  const mergeOrAdd = (p: { name: string; quantity: string | null; category: Category }) => {
+    const dup = onMerge ? findDuplicate(p.name, items) : undefined;
+    const next = dup ? mergeQuantity(dup.quantity, p.quantity) : null;
+    if (dup && next !== null) onMerge?.(dup.id, next);
+    else if (dup && p.quantity === null) return; // już jest, nic nie robimy
+    else onAdd(p.name, p.quantity, p.category);
+  };
   const showPreview = single !== null && (single.quantity !== null || nameKey(single.name) !== nameKey(name));
 
   const changeName = (value: string) => {
@@ -66,11 +83,11 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
   const submit = () => {
     if (parsed.length === 0) return;
     if (parsed.length > 1) {
-      for (const p of parsed) onAdd(p.name, p.quantity, p.category);
+      for (const p of parsed) mergeOrAdd(p);
     } else {
       const item = single!;
       if (photoUri) onAdd(item.name, item.quantity, category, photoUri);
-      else onAdd(item.name, item.quantity, category);
+      else mergeOrAdd({ ...item, category });
     }
     setName("");
     setCategory(DEFAULT_CATEGORY);
@@ -86,7 +103,7 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
     <View style={styles.wrap}>
       {/* Dwa rzędy zamiast jednego: na telefonie 360 dp pięć kontrolek w rzędzie zostawiało
           na nazwę produktu ~70 dp. Teraz pole nazwy ma prawie całą szerokość ekranu. */}
-      {(chips.length > 0 || showPreview || parsed.length > 1) && (
+      {(chips.length > 0 || showPreview || parsed.length > 1 || duplicate) && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -100,7 +117,19 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
               </Text>
             </View>
           )}
-          {showPreview && single && (
+          {duplicate && single && (
+            <View style={[styles.preview, { backgroundColor: c.grid }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.previewText, { color: c.pending }]}>
+                Już na liście: {duplicate.name}
+                {merged !== null
+                  ? ` · ${duplicate.quantity ?? "bez ilości"} → ${merged}`
+                  : duplicate.quantity
+                    ? ` · ${duplicate.quantity}`
+                    : ""}
+              </Text>
+            </View>
+          )}
+          {!duplicate && showPreview && single && (
             <View style={[styles.preview, { backgroundColor: c.accentSoft }]} accessibilityLiveRegion="polite">
               <Text style={[styles.previewText, { color: c.accent }]}>
                 {single.name}
@@ -193,7 +222,7 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
           onPress={submit}
           disabled={!name.trim()}
           accessibilityRole="button"
-          accessibilityLabel="Dodaj"
+          accessibilityLabel={duplicate ? (merged !== null ? "Dołóż" : "OK") : "Dodaj"}
           style={({ pressed }) => [
             styles.addButton,
             styles.addSquare,

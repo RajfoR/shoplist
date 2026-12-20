@@ -5,6 +5,8 @@ import { MoreIcon } from "./Icons";
 export interface ListMenuProps {
   isOwner: boolean;
   onRename: () => void;
+  /** Bez historii (pusta) pozycji nie ma. */
+  onClearSuggestions?: () => void;
   onDeleteList: () => void;
 }
 
@@ -12,7 +14,7 @@ export interface ListMenuProps {
  * Menu „⋯” przy liście. Rzadkie i niebezpieczne akcje (usunięcie listy) są schowane
  * tutaj, a nie pod produktami, gdzie łatwo w nie trafić przypadkiem.
  */
-export function ListMenu({ isOwner, onRename, onDeleteList }: ListMenuProps) {
+export function ListMenu({ isOwner, onRename, onClearSuggestions, onDeleteList }: ListMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +54,11 @@ export function ListMenu({ isOwner, onRename, onDeleteList }: ListMenuProps) {
           <button type="button" role="menuitem" className="menu__item" onClick={choose(onRename)}>
             Zmień nazwę
           </button>
+          {onClearSuggestions && (
+            <button type="button" role="menuitem" className="menu__item" onClick={choose(onClearSuggestions)}>
+              Wyczyść podpowiedzi
+            </button>
+          )}
           {isOwner && (
             <button type="button" role="menuitem" className="menu__item menu__item--danger" onClick={choose(onDeleteList)}>
               Usuń listę

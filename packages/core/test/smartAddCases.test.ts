@@ -112,6 +112,11 @@ const cases: Case[] = [
   ["1 iphona", "iPhone", "1", "elektronika"],
   ["5 ładowarek", "Ładowarki", "5", "elektronika"],
 
+  // Wtrącone „e” w dopełniaczu i nazwy z cyfrą
+  ["8 mydeł", "Mydła", "8", "zdrowie"],
+  ["7up", "7up", null, "napoje"],
+  ["2 butelki 7up", "7up", "2 butelki", "napoje"],
+
   // Czasowniki na początku („kup”, „weź”)
   ["kup mleko", "Mleko", null, "nabial"],
   ["kup 2 kg jabłek", "Jabłka", "2 kg", "owoce_warzywa"],

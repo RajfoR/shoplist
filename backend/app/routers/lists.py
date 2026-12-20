@@ -38,7 +38,9 @@ SUGGESTIONS_LIMIT = 40
 
 async def build_detail(session: AsyncSession, shopping_list: ShoppingList) -> ListDetail:
     items = await session.scalars(
-        select(Item).where(Item.list_id == shopping_list.id).order_by(Item.created_at, Item.id)
+        select(Item)
+        .where(Item.list_id == shopping_list.id, Item.deleted_at.is_(None))
+        .order_by(Item.created_at, Item.id)
     )
     members = await session.scalars(
         select(User)
@@ -70,14 +72,14 @@ async def my_lists(
     item_count = (
         select(func.count())
         .select_from(Item)
-        .where(Item.list_id == ShoppingList.id)
+        .where(Item.list_id == ShoppingList.id, Item.deleted_at.is_(None))
         .correlate(ShoppingList)
         .scalar_subquery()
     )
     checked_count = (
         select(func.count())
         .select_from(Item)
-        .where(Item.list_id == ShoppingList.id, Item.checked.is_(True))
+        .where(Item.list_id == ShoppingList.id, Item.checked.is_(True), Item.deleted_at.is_(None))
         .correlate(ShoppingList)
         .scalar_subquery()
     )
@@ -339,6 +341,19 @@ async def suggestions(
     return list(rows)
 
 
+@router.delete("/lists/{list_id}/suggestions", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_suggestions(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """„Wyczyść podpowiedzi”: historia listy od zera (produkty na liście zostają)."""
+    await get_list_for_member(session, list_id, user.id)
+    await session.execute(delete(ItemHistory).where(ItemHistory.list_id == list_id))
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/lists/{list_id}/clear-checked", response_model=ClearedOut)
 async def clear_checked(
     list_id: uuid.UUID,
@@ -352,7 +367,9 @@ async def clear_checked(
     # albo wcale; nie ma stanu „w połowie”.
     deleted = (
         await session.execute(
-            delete(Item).where(Item.list_id == list_id, Item.checked.is_(True)).returning(Item.id)
+            delete(Item)
+            .where(Item.list_id == list_id, Item.checked.is_(True), Item.deleted_at.is_(None))
+            .returning(Item.id)
         )
     ).all()
     if deleted:
