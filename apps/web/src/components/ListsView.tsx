@@ -1,5 +1,6 @@
-import type { ShoppingList } from "@shoplist/api-client";
-import { relativeTime } from "@shoplist/core";
+import type { ListSummary } from "@shoplist/api-client";
+import { EmptyArt } from "./EmptyArt";
+import { plural, relativeTime } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
@@ -13,7 +14,7 @@ export interface ListsViewProps {
   /** Login konta (null u gościa). */
   username?: string | null;
   onSaveAccount?: () => void;
-  lists: ShoppingList[];
+  lists: ListSummary[];
   loading: boolean;
   error?: string | null;
   creating?: boolean;
@@ -99,9 +100,7 @@ export function ListsView(props: ListsViewProps) {
         <ListsSkeleton />
       ) : lists.length === 0 ? (
         <div className="empty-card">
-          <span className="empty-card__icon" aria-hidden>
-            📝
-          </span>
+          <EmptyArt kind="lists" />
           <p className="empty-card__title">Nie masz jeszcze żadnej listy</p>
           <p className="muted">Utwórz pierwszą powyżej albo otwórz link czy kod QR, który dostałeś od znajomego.</p>
         </div>
@@ -110,9 +109,17 @@ export function ListsView(props: ListsViewProps) {
           {lists.map((list) => (
             <li key={list.id}>
               <Link className="lists__row" to={paths.list(list.id)}>
+                <span className="lists__icon" aria-hidden>
+                  {list.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
                 <span className="lists__text">
                   <span className="lists__name">{list.name}</span>
-                  <span className="lists__meta">zmieniona {relativeTime(list.updated_at, now)}</span>
+                  <span className="lists__meta">{listMeta(list, now)}</span>
+                  {list.item_count > 0 && (
+                    <span className="lists__progress" aria-hidden>
+                      <span style={{ width: `${(list.checked_count / list.item_count) * 100}%` }} />
+                    </span>
+                  )}
                 </span>
                 <span className="lists__chevron">
                   <ChevronIcon />
@@ -124,4 +131,12 @@ export function ListsView(props: ListsViewProps) {
       )}
     </main>
   );
+}
+
+/** „2/5 kupione · 3 osoby · 5 min temu”: stan listy bez wchodzenia do niej. */
+function listMeta(list: ListSummary, now: Date): string {
+  const parts = [list.item_count === 0 ? "pusta" : `${list.checked_count}/${list.item_count} kupione`];
+  if (list.member_count > 1) parts.push(`${list.member_count} ${plural(list.member_count, "osoba", "osoby", "osób")}`);
+  parts.push(relativeTime(list.updated_at, now));
+  return parts.join(" · ");
 }

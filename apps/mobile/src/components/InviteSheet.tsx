@@ -1,4 +1,4 @@
-import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,11 +8,13 @@ export interface InviteSheetProps {
   visible: boolean;
   listName: string;
   url: string;
+  /** Tylko dla właściciela: nowy link, stary przestaje działać. */
+  onResetLink?: () => void;
   onClose: () => void;
 }
 
 /** Arkusz zaproszenia: kod QR z linkiem do listy i przycisk udostępniania. */
-export function InviteSheet({ visible, listName, url, onClose }: InviteSheetProps) {
+export function InviteSheet({ visible, listName, url, onResetLink, onClose }: InviteSheetProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
 
@@ -46,10 +48,24 @@ export function InviteSheet({ visible, listName, url, onClose }: InviteSheetProp
           <Pressable
             onPress={share}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.button, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: c.accent, opacity: pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.buttonText, { color: c.paper }]}>Udostępnij link</Text>
+            <Text style={[styles.buttonText, { color: c.accentInk }]}>Udostępnij link</Text>
           </Pressable>
+          {onResetLink && (
+            <Pressable
+              onPress={() =>
+                Alert.alert("Nowy link zaproszenia?", "Stary link i kod QR przestaną działać. Osoby, które już są na liście, zostają.", [
+                  { text: "Anuluj", style: "cancel" },
+                  { text: "Utwórz nowy link", style: "destructive", onPress: onResetLink },
+                ])
+              }
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.close, { color: c.muted }]}>Wygeneruj nowy link</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
             <Text style={[styles.close, { color: c.muted }]}>Zamknij</Text>
           </Pressable>
@@ -73,7 +89,7 @@ const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 21, alignSelf: "flex-start" },
   qr: { padding: 14, backgroundColor: "#ffffff", borderRadius: 14 },
   url: { fontSize: 13, textAlign: "center" },
-  button: { alignSelf: "stretch", minHeight: 50, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  button: { alignSelf: "stretch", minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
   close: { fontSize: 15, fontWeight: "600", paddingVertical: 4 },
 });

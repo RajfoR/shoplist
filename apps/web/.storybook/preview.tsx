@@ -1,4 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/inter";
 import "../src/styles.css";
 
 import type { Preview } from "@storybook/react-vite";

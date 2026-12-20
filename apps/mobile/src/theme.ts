@@ -1,31 +1,42 @@
 import { useColorScheme } from "react-native";
 
 // Te same wartości co w apps/web/src/styles.css (:root i tryb ciemny),
-// żeby web i Android wyglądały spójnie.
+// żeby web i Android wyglądały spójnie. Jeden kolor akcentu (szmaragd):
+// przyciski, odhaczenie, pasek postępu. Czerwony (marker) tylko do usuwania i błędów.
 const light = {
-  bg: "#e9efec",
+  bg: "#f6f7f9",
   paper: "#ffffff",
-  grid: "#dbe5ef",
-  ink: "#17231d",
-  muted: "#5d6c65",
-  line: "#ccd8d2",
-  marker: "#e5402a",
-  live: "#2e8b57",
-  pending: "#b7791f",
-  focus: "#2f6fc1",
+  grid: "#eef0f3",
+  ink: "#111827",
+  muted: "#6b7280",
+  line: "#e5e7eb",
+  checkbox: "#c5c9d0",
+  raised: "#ffffff", // wybrana opcja przełącznika nad tłem `grid`
+  accent: "#059669",
+  accentInk: "#ffffff",
+  accentSoft: "#d1fae5",
+  marker: "#dc2626",
+  live: "#10b981",
+  pending: "#d97706",
+  focus: "#10b981",
 };
 
 const dark: typeof light = {
-  bg: "#0f1513",
-  paper: "#17201c",
-  grid: "#22302a",
-  ink: "#e4ece7",
-  muted: "#93a39b",
-  line: "#2b3832",
-  marker: "#ff6b4f",
-  live: "#4cc285",
-  pending: "#e0a43a",
-  focus: "#7fb2ff",
+  bg: "#0b0c0e",
+  paper: "#16181c",
+  grid: "#1f2228",
+  ink: "#f3f4f6",
+  muted: "#9ca3af",
+  line: "#2a2e35",
+  checkbox: "#4b5160",
+  raised: "#2a2e35",
+  accent: "#10b981",
+  accentInk: "#04150e",
+  accentSoft: "rgba(16,185,129,0.16)",
+  marker: "#f87171",
+  live: "#34d399",
+  pending: "#fbbf24",
+  focus: "#34d399",
 };
 
 export type Colors = typeof light;

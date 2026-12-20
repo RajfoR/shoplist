@@ -51,6 +51,7 @@ Wspólna koperta:
 | `list.updated` | `List` |
 | `list.deleted` | `{id}` — klient wychodzi z ekranu listy |
 | `member.joined` | `User` — nowa osoba na liście (dołączyła kodem) |
+| `member.removed` | `{user_id}` — właściciel odebrał tej osobie dostęp; jej połączenie serwer zamyka kodem 4404 |
 | `presence.joined` | `User` — ktoś otworzył listę (pierwsze połączenie tej osoby) |
 | `presence.left` | `User` — ktoś zamknął listę (ostatnie połączenie tej osoby) |
 | `items.cleared` | `{ids: [...]}` — „Wyczyść kupione”: te produkty zostały usunięte |
@@ -148,3 +149,29 @@ dlatego wejście gościa ma wyższy limit, a dodawanie produktów liczy się per
 
 `POST /lists/{id}/clear-checked` → `{deleted: [id, ...]}`. Usuwa wszystkie odhaczone
 produkty jednym zapytaniem (razem ze zdjęciami) i rozsyła **jeden** event `items.cleared`.
+
+## Odbieranie dostępu
+
+`DELETE /lists/{list_id}/members/{user_id}` → `204`. Tylko właściciel (`403` dla innych),
+właściciel nie może usunąć siebie (`400`), osoba spoza listy → `404`.
+Po usunięciu serwer wysyła `member.removed` do wszystkich, potem zamyka połączenia tej osoby
+(4404) i ogłasza `presence.left`. Jej kolejne zapytania o listę dostają `404`.
+Osoba z linkiem zaproszenia może dołączyć ponownie (link działa dla każdego, kto go ma).
+
+## Równoczesne zmiany produktu
+
+`PATCH /items/{id}`, `DELETE /items/{id}` i zdjęcia blokują wiersz produktu (`SELECT … FOR UPDATE`)
+do końca transakcji, więc `version` rośnie o 1 przy każdej zmianie i nigdy się nie powtarza.
+Przy tym samym polu wygrywa ostatni zapis; pola pominięte w PATCH zostają bez zmian.
+
+## Liczniki na liście list
+
+`GET /lists` zwraca `ListSummary`: pola `ListOut` oraz `item_count`, `checked_count`, `member_count`
+(liczone w bazie jednym zapytaniem).
+
+## Nowy link zaproszenia
+
+`POST /lists/{list_id}/share-token` → `{share_token}`. Tylko właściciel (`403` dla innych).
+Stary link i kod QR od razu przestają działać (`/lists/join` → `404`), członkowie zostają.
+Serwer wysyła `list.share_token` z `{share_token}`, żeby u wszystkich arkusz „Zaproś” pokazywał nowy link.
+

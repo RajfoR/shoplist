@@ -105,6 +105,18 @@ class ListOut(ORM):
     updated_at: datetime
 
 
+class ListSummary(ListOut):
+    """Lista na ekranie „Twoje listy”: z licznikami, żeby było widać postęp bez wchodzenia."""
+
+    item_count: int
+    checked_count: int
+    member_count: int
+
+
+class ShareTokenOut(BaseModel):
+    share_token: str
+
+
 class ListDetail(ListOut):
     share_token: str
     items: list[ItemOut]

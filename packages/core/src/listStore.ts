@@ -361,6 +361,35 @@ export class ListStore {
     }
   };
 
+  /**
+   * Właściciel odbiera komuś dostęp. Optymistycznie: osoba znika od razu,
+   * a przy błędzie serwera wraca na swoje miejsce.
+   */
+  removeMember = async (userId: string): Promise<boolean> => {
+    const before = this.state.list?.members;
+    this.updateList((l) => ({ ...l, members: l.members.filter((m) => m.id !== userId) }));
+    try {
+      await this.deps.api.removeMember(this.deps.listId, userId);
+      return true;
+    } catch (err) {
+      if (before) this.updateList((l) => ({ ...l, members: before }));
+      this.fail(err);
+      return false;
+    }
+  };
+
+  /** Nowy link zaproszenia (tylko właściciel). Nieoptymistyczne: link zna dopiero serwer. */
+  resetShareToken = async (): Promise<boolean> => {
+    try {
+      const { share_token } = await this.deps.api.resetShareToken(this.deps.listId);
+      this.updateList((l) => ({ ...l, share_token }));
+      return true;
+    } catch (err) {
+      this.fail(err);
+      return false;
+    }
+  };
+
   /** Nieoptymistyczne: operacja nieodwracalna, a nie-właściciel dostaje 403. */
   deleteList = async (): Promise<boolean> => {
     try {

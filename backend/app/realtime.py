@@ -69,6 +69,19 @@ class ConnectionManager:
         if user is not None and not self._is_online(list_id, user.id):
             await self._fan_out(list_id, _envelope(list_id, "presence.left", user, user.id))
 
+    async def kick(self, list_id: uuid.UUID, user_id: uuid.UUID, code: int) -> None:
+        """Rozłącza wszystkie połączenia użytkownika z listą (np. po odebraniu dostępu)."""
+        room = self._rooms.get(list_id, {})
+        sockets = [ws for ws, u in room.items() if u.id == user_id]
+        user = room[sockets[0]] if sockets else None
+        for ws in sockets:
+            room.pop(ws, None)  # najpierw z pokoju: nie dostanie już żadnego eventu
+        if not room:
+            self._rooms.pop(list_id, None)
+        await asyncio.gather(*(ws.close(code=code) for ws in sockets), return_exceptions=True)
+        if user is not None:
+            await self._fan_out(list_id, _envelope(list_id, "presence.left", user, user.id))
+
     async def publish(
         self,
         list_id: uuid.UUID,

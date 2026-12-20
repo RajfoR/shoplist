@@ -32,6 +32,13 @@ describe("describeEvent", () => {
     expect(notice).toEqual({ actor: ania, text: "Ania dołącza do listy" });
   });
 
+  test("właściciel usuwa kogoś z listy", () => {
+    const kasia = { id: "user-kasia", display_name: "Kasia", is_guest: true };
+    const list = { ...listWithAnia(), members: [me, ania, kasia] };
+    const notice = describeEvent(event("member.removed", { user_id: kasia.id }), list, ME);
+    expect(notice?.text).toBe("Ania usuwa z listy: Kasia");
+  });
+
   test("ktoś dodaje produkt", () => {
     const notice = describeEvent(event("item.created", item("b", { name: "Chleb" })), listWithAnia(), ME);
     expect(notice?.text).toBe("Ania dodaje „Chleb”");

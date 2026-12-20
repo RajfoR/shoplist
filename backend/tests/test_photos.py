@@ -171,3 +171,14 @@ def test_outsider_cannot_clear(client, shared_list):
     eve = make_guest(client, "Eve")
     res = client.post(f"/lists/{shared_list['id']}/clear-checked", headers=h(eve))
     assert res.status_code == 404
+
+
+def test_decompression_bomb_is_rejected(client, alice, shared_list):
+    """Mały plik, gigantyczny obraz: odrzucony, zanim Pillow go zdekoduje do pamięci."""
+    item = new_item(client, shared_list["id"], alice)
+    buf = io.BytesIO()
+    Image.new("1", (8000, 8000)).save(buf, "PNG")  # 64 Mpx > limit 50 Mpx, plik ~ kilka kB
+    assert len(buf.getvalue()) < 100_000
+    res = upload(client, item["id"], buf.getvalue(), alice)
+    assert res.status_code == 422
+    assert stored_photos() == []

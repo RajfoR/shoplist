@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Logo } from "../components/Logo";
 import { useColors, type Colors } from "../theme";
 
 type Mode = "guest" | "login" | "register";
@@ -68,8 +69,9 @@ export function LoginScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
       <KeyboardAvoidingView style={styles.safe} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Logo />
           <Text style={[styles.title, { color: c.ink }]}>Shoplist</Text>
-          <Text style={[styles.lead, { color: c.ink }]}>
+          <Text style={[styles.lead, { color: c.muted }]}>
             Jedna lista zakupów dla całego domu. Każde odhaczenie widać od razu u wszystkich.
           </Text>
 
@@ -152,13 +154,13 @@ export function LoginScreen() {
             accessibilityState={{ disabled, busy: submitting }}
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: c.ink, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
+              { backgroundColor: c.accent, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
             ]}
           >
             {submitting ? (
               <ActivityIndicator color={c.paper} />
             ) : (
-              <Text style={[styles.buttonText, { color: c.paper }]}>
+              <Text style={[styles.buttonText, { color: c.accentInk }]}>
                 {{ guest: "Wejdź", login: "Zaloguj", register: "Załóż konto" }[mode]}
               </Text>
             )}
@@ -178,7 +180,7 @@ export function LoginScreen() {
 /** Przełącznik Gość / Logowanie / Nowe konto, jak na webie. */
 function Segmented({ colors: c, value, onChange }: { colors: Colors; value: Mode; onChange: (m: Mode) => void }) {
   return (
-    <View style={[styles.segmented, { backgroundColor: c.line }]} accessibilityRole="tablist">
+    <View style={[styles.segmented, { backgroundColor: c.grid }]} accessibilityRole="tablist">
       {MODES.map((m) => {
         const selected = m.id === value;
         return (
@@ -187,7 +189,7 @@ function Segmented({ colors: c, value, onChange }: { colors: Colors; value: Mode
             onPress={() => onChange(m.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            style={[styles.segment, selected && { backgroundColor: c.paper }]}
+            style={[styles.segment, selected && { backgroundColor: c.raised }]}
           >
             <Text style={[styles.segmentText, { color: selected ? c.ink : c.muted }]} numberOfLines={1}>
               {m.label}
@@ -204,16 +206,16 @@ const styles = StyleSheet.create({
   // Od góry, nie wyśrodkowane: przy wyśrodkowaniu zmiana zakładki (inna liczba pól)
   // przesuwała cały ekran w pionie. Teraz tytuł i zakładki stoją w miejscu.
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 32, gap: 12 },
-  title: { fontSize: 52, fontWeight: "800", letterSpacing: -2 },
-  lead: { fontSize: 18, lineHeight: 26, marginBottom: 8 },
+  title: { fontSize: 44, fontWeight: "800", letterSpacing: -1.8, marginTop: 8 },
+  lead: { fontSize: 17, lineHeight: 25, marginBottom: 8 },
   segmented: { flexDirection: "row", padding: 4, borderRadius: 12, gap: 4, marginBottom: 4 },
   segment: { flex: 1, minHeight: 42, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   segmentText: { fontSize: 15, fontWeight: "700" },
   label: { fontSize: 16, fontWeight: "600" },
   hint: { fontSize: 13, marginTop: -6 },
-  input: { minHeight: 52, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 14, fontSize: 17 },
+  input: { minHeight: 52, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 17 },
   error: { fontWeight: "600" },
-  button: { minHeight: 52, borderRadius: 999, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  button: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 4 },
   buttonText: { fontSize: 17, fontWeight: "700" },
   note: { fontSize: 14, marginTop: 4 },
 });

@@ -72,6 +72,10 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
   switch (event.type) {
     case "member.joined":
       return { actor: event.data, text: `${event.data.display_name} dołącza do listy` };
+    case "member.removed": {
+      const removed = list.members.find((m) => m.id === event.data.user_id);
+      return removed ? notice(`usuwa z listy: ${removed.display_name}`) : null;
+    }
     case "item.created":
       return notice(`dodaje „${event.data.name}”`);
     case "item.updated": {
@@ -91,6 +95,8 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
       const count = event.data.ids.length;
       return count > 0 ? notice(`czyści koszyk (${count})`) : null;
     }
+    case "list.share_token":
+      return notice("tworzy nowy link zaproszenia (stary już nie działa)");
     case "list.updated":
       return event.data.name !== list.name ? notice(`zmienia nazwę listy na „${event.data.name}”`) : null;
     default:

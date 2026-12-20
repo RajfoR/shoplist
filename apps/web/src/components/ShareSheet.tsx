@@ -6,13 +6,16 @@ import { CloseIcon } from "./Icons";
 export interface ShareSheetProps {
   listName: string;
   url: string;
+  /** Tylko dla właściciela: nowy link, stary przestaje działać. */
+  onResetLink?: () => void;
   onClose: () => void;
 }
 
-export function ShareSheet({ listName, url, onClose }: ShareSheetProps) {
+export function ShareSheet({ listName, url, onResetLink, onClose }: ShareSheetProps) {
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,7 +29,8 @@ export function ShareSheet({ listName, url, onClose }: ShareSheetProps) {
   }, [url]);
 
   useEffect(() => {
-    closeRef.current?.focus();
+    // Fokus na samym oknie (czytnik ekranu czyta tytuł), bez obwódki na „X”.
+    dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -46,6 +50,8 @@ export function ShareSheet({ listName, url, onClose }: ShareSheetProps) {
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="share"
         role="dialog"
         aria-modal="true"
@@ -54,7 +60,7 @@ export function ShareSheet({ listName, url, onClose }: ShareSheetProps) {
       >
         <div className="share__head">
           <h2 id="share-title">Zaproś do listy</h2>
-          <button ref={closeRef} type="button" className="icon-button" onClick={onClose} aria-label="Zamknij">
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Zamknij">
             <CloseIcon />
           </button>
         </div>
@@ -78,6 +84,35 @@ export function ShareSheet({ listName, url, onClose }: ShareSheetProps) {
           >
             Wyślij przez aplikację…
           </button>
+        )}
+        {onResetLink && (
+          <div className="share__reset">
+            {confirmReset ? (
+              <>
+                <p>Stary link i kod QR przestaną działać. Osoby, które już są na liście, zostają.</p>
+                <div className="share__reset-actions">
+                  <button type="button" className="text-button text-button--small" onClick={() => setConfirmReset(false)}>
+                    Anuluj
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--danger button--small"
+                    onClick={() => {
+                      setConfirmReset(false);
+                      setCopied(false);
+                      onResetLink();
+                    }}
+                  >
+                    Utwórz nowy link
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" className="text-button text-button--small" onClick={() => setConfirmReset(true)}>
+                Wygeneruj nowy link
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

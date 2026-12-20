@@ -112,10 +112,10 @@ export function ScanScreen({ navigation }: Props) {
             accessibilityRole="button"
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: c.ink, opacity: !manual.trim() || joining ? 0.45 : pressed ? 0.85 : 1 },
+              { backgroundColor: c.accent, opacity: !manual.trim() || joining ? 0.45 : pressed ? 0.85 : 1 },
             ]}
           >
-            <Text style={[styles.buttonText, { color: c.paper }]}>Dołącz</Text>
+            <Text style={[styles.buttonText, { color: c.accentInk }]}>Dołącz</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   message: { fontWeight: "600" },
   label: { fontSize: 15, fontWeight: "600" },
-  input: { flex: 1, minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
+  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
 });

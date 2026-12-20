@@ -9,3 +9,4 @@ export * from "./people";
 export * from "./provider";
 export * from "./storage";
 export * from "./time";
+export { UNDO_MS, useUndoableDelete } from "./undo";

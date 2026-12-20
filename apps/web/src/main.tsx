@@ -1,4 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/inter";
 import "./styles.css";
 
 import { ShoplistProvider, type ShoplistConfig } from "@shoplist/core";

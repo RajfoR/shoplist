@@ -33,10 +33,17 @@ async def get_list_for_member(
 async def get_item_for_member(
     session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID
 ) -> Item:
+    """Produkt do zmiany, zablokowany do końca transakcji.
+
+    Wszystkie miejsca, które to wołają, zmieniają produkt. FOR UPDATE sprawia, że dwie
+    równoczesne zmiany tego samego produktu idą po kolei: druga czeka na commit pierwszej
+    i widzi jej `version`, więc wersje nie powtarzają się (klient odrzuca równe lub starsze).
+    """
     stmt = (
         select(Item)
         .join(ListMember, ListMember.list_id == Item.list_id)
         .where(Item.id == item_id, ListMember.user_id == user_id)
+        .with_for_update(of=Item)
     )
     item = await session.scalar(stmt)
     if item is None:
