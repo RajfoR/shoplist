@@ -256,6 +256,56 @@ describe("ListStore — edycja i usuwanie", () => {
     expect(store.getState().list!.name).toBe("Biedronka");
   });
 
+  test("podpowiedzi: wczytane przy starcie, a dodany produkt od razu w nich jest", async () => {
+    const { store, api } = await started();
+    await flush();
+    expect(api.getSuggestions).toHaveBeenCalled();
+    await store.addItem("Kefir", "2", "nabial");
+    expect(store.getState().suggestions[0]).toEqual({ name: "Kefir", category: "nabial", quantity: "2", uses: 1 });
+    await store.addItem("kefir ", null, "nabial");
+    expect(store.getState().suggestions.filter((s) => s.name.toLowerCase().trim() === "kefir")).toHaveLength(1);
+    expect(store.getState().suggestions[0]?.uses).toBe(2);
+  });
+
+  test("clearSuggestions: pusto od razu, błąd przywraca", async () => {
+    const { store, api } = await started();
+    await store.addItem("Kefir");
+    api.clearSuggestions.mockResolvedValueOnce(undefined);
+    await expect(store.clearSuggestions()).resolves.toBe(true);
+    expect(store.getState().suggestions).toEqual([]);
+    await store.addItem("Kawa");
+    api.clearSuggestions.mockRejectedValueOnce(new Error("offline"));
+    await expect(store.clearSuggestions()).resolves.toBe(false);
+    expect(store.getState().suggestions.map((s) => s.name)).toEqual(["Kawa"]);
+  });
+
+  test("restoreItem: produkt wraca od razu, a „za późno” (410) go zabiera z błędem", async () => {
+    const { store, api } = await started([item("a", { name: "Mleko" })]);
+    const milk = store.getState().list!.items[0]!;
+    api.deleteItem.mockResolvedValue(undefined);
+    await store.deleteItem(milk.id);
+    expect(ids(store)).toEqual([]);
+
+    api.restoreItem.mockResolvedValueOnce({ ...milk, version: milk.version + 2 });
+    await expect(store.restoreItem(milk)).resolves.toBe(true);
+    expect(ids(store)).toEqual([milk.id]);
+
+    await store.deleteItem(milk.id);
+    api.restoreItem.mockRejectedValueOnce(new ApiError(410, null));
+    await expect(store.restoreItem(milk)).resolves.toBe(false);
+    expect(ids(store)).toEqual([]);
+    expect(store.getState().error).not.toBeNull();
+  });
+
+  test("item.restored z WebSocketa przywraca produkt usunięty wcześniej (nagrobek zdjęty)", async () => {
+    const { store, socket } = await started([item("a", { name: "Mleko" })]);
+    const milk = store.getState().list!.items[0]!;
+    socket.current.onEvent(event("item.deleted", { id: milk.id }, "user-other"));
+    expect(ids(store)).toEqual([]);
+    socket.current.onEvent(event("item.restored", { ...milk, version: milk.version + 2 }, "user-other"));
+    expect(ids(store)).toEqual([milk.id]);
+  });
+
   test("resetShareToken: nowy link trafia do stanu listy", async () => {
     const { store, api } = await started();
     api.resetShareToken.mockResolvedValue({ share_token: "nowy-token" });

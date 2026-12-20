@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -10,7 +11,7 @@ from sqlalchemy.orm import aliased
 from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
 from app.db import get_session
-from app.models import Item, ListMember, ShoppingList, User, utcnow
+from app.models import Item, ItemHistory, ListMember, ShoppingList, User, utcnow
 from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.routers.ws import CLOSE_NOT_FOUND
@@ -25,15 +26,21 @@ from app.schemas import (
     ListSummary,
     ListUpdate,
     ShareTokenOut,
+    SuggestionOut,
     UserOut,
 )
 
 router = APIRouter(tags=["lists"])
 
+# Ile podpowiedzi oddajemy: wystarczy na chipy i autouzupełnianie, a odpowiedź jest mała.
+SUGGESTIONS_LIMIT = 40
+
 
 async def build_detail(session: AsyncSession, shopping_list: ShoppingList) -> ListDetail:
     items = await session.scalars(
-        select(Item).where(Item.list_id == shopping_list.id).order_by(Item.created_at, Item.id)
+        select(Item)
+        .where(Item.list_id == shopping_list.id, Item.deleted_at.is_(None))
+        .order_by(Item.created_at, Item.id)
     )
     members = await session.scalars(
         select(User)
@@ -65,14 +72,14 @@ async def my_lists(
     item_count = (
         select(func.count())
         .select_from(Item)
-        .where(Item.list_id == ShoppingList.id)
+        .where(Item.list_id == ShoppingList.id, Item.deleted_at.is_(None))
         .correlate(ShoppingList)
         .scalar_subquery()
     )
     checked_count = (
         select(func.count())
         .select_from(Item)
-        .where(Item.list_id == ShoppingList.id, Item.checked.is_(True))
+        .where(Item.list_id == ShoppingList.id, Item.checked.is_(True), Item.deleted_at.is_(None))
         .correlate(ShoppingList)
         .scalar_subquery()
     )
@@ -248,6 +255,7 @@ async def add_item(
     try:
         await session.flush()  # konflikt PK wychodzi tutaj, nie dopiero przy commicie
         await touch_list(session, list_id)
+        await remember_item(session, item)
         await session.commit()
     except IntegrityError:
         await session.rollback()
@@ -255,6 +263,95 @@ async def add_item(
     out = ItemOut.model_validate(item)
     await manager.publish(list_id, "item.created", out, user.id)
     return out
+
+
+async def remember_item(session: AsyncSession, item: Item) -> None:
+    """Zapisuje produkt w historii listy (UPSERT: nowy wiersz albo uses + 1)."""
+    stmt = pg_insert(ItemHistory).values(
+        list_id=item.list_id,
+        name_key=item.name.strip().lower(),
+        name=item.name,
+        category=item.category,
+        quantity=item.quantity,
+        uses=1,
+        last_used=utcnow(),
+    )
+    # ON CONFLICT … DO UPDATE: jedno zapytanie, bez wyścigu „sprawdź, potem wstaw”.
+    # Nazwa, kategoria i ilość biorą się z ostatniego dodania (tak, jak użytkownik pisze teraz).
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[ItemHistory.list_id, ItemHistory.name_key],
+            set_={
+                "name": stmt.excluded.name,
+                "category": stmt.excluded.category,
+                "quantity": stmt.excluded.quantity,
+                "uses": ItemHistory.uses + 1,
+                "last_used": stmt.excluded.last_used,
+            },
+        )
+    )
+
+
+async def learn_correction(session: AsyncSession, old_name: str, item: Item) -> None:
+    """Poprawka nazwy albo kategorii uczy historię listy.
+
+    Wpis starej nazwy („iphona”) zaczyna wskazywać na poprawioną nazwę i kategorię
+    („iPhone”, elektronika), więc następnym razem klient sam to podstawi. Nowa nazwa
+    też trafia do historii (bez zwiększania licznika dodań).
+    """
+    await session.execute(
+        update(ItemHistory)
+        .where(
+            ItemHistory.list_id == item.list_id,
+            ItemHistory.name_key == old_name.strip().lower(),
+        )
+        .values(name=item.name, category=item.category)
+    )
+    stmt = pg_insert(ItemHistory).values(
+        list_id=item.list_id,
+        name_key=item.name.strip().lower(),
+        name=item.name,
+        category=item.category,
+        quantity=item.quantity,
+        uses=1,
+        last_used=utcnow(),
+    )
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[ItemHistory.list_id, ItemHistory.name_key],
+            set_={"name": stmt.excluded.name, "category": stmt.excluded.category},
+        )
+    )
+
+
+@router.get("/lists/{list_id}/suggestions", response_model=list[SuggestionOut])
+async def suggestions(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[ItemHistory]:
+    """Najczęściej kupowane na tej liście (najpierw liczba dodań, potem świeżość)."""
+    await get_list_for_member(session, list_id, user.id)
+    rows = await session.scalars(
+        select(ItemHistory)
+        .where(ItemHistory.list_id == list_id)
+        .order_by(ItemHistory.uses.desc(), ItemHistory.last_used.desc())
+        .limit(SUGGESTIONS_LIMIT)
+    )
+    return list(rows)
+
+
+@router.delete("/lists/{list_id}/suggestions", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_suggestions(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """„Wyczyść podpowiedzi”: historia listy od zera (produkty na liście zostają)."""
+    await get_list_for_member(session, list_id, user.id)
+    await session.execute(delete(ItemHistory).where(ItemHistory.list_id == list_id))
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/lists/{list_id}/clear-checked", response_model=ClearedOut)
@@ -270,7 +367,9 @@ async def clear_checked(
     # albo wcale; nie ma stanu „w połowie”.
     deleted = (
         await session.execute(
-            delete(Item).where(Item.list_id == list_id, Item.checked.is_(True)).returning(Item.id)
+            delete(Item)
+            .where(Item.list_id == list_id, Item.checked.is_(True), Item.deleted_at.is_(None))
+            .returning(Item.id)
         )
     ).all()
     if deleted:

@@ -24,6 +24,9 @@ export const CATEGORIES: readonly CategoryInfo[] = [
   { id: "napoje", label: "Napoje", color: "#6d6fd8" },
   { id: "slodycze", label: "Słodycze i przekąski", color: "#c25fae" },
   { id: "chemia", label: "Chemia i dom", color: "#2f9e8f" },
+  { id: "zdrowie", label: "Zdrowie i uroda", color: "#e07b53" },
+  { id: "zwierzeta", label: "Zwierzęta", color: "#8bb83a" },
+  { id: "elektronika", label: "Elektronika", color: "#5b6b8c" },
   { id: "inne", label: "Inne", color: "#8a958f" },
 ];
 
@@ -62,7 +65,7 @@ const KEYWORDS: Record<Exclude<Category, "inne">, string[]> = {
   pieczywo: ["chleb", "bulk", "bulecz", "bagiet", "rogal", "kajzer", "pieczyw", "tortill", "croissant", "chalk", "grahamk"],
   nabial: [
     "mlek", "mleko", "ser", "serek", "jogurt", "kefir", "maslank", "maslo", "masla",
-    "smietan", "twarog", "jajk", "jaja", "mozzarell", "parmezan", "feta", "skyr",
+    "smietan", "twarog", "jajk", "jaja", "mozzarell", "parmezan", "feta", "skyr", "mascarpon",
   ],
   mieso_ryby: [
     "mieso", "miesa", "miesn", "kurczak", "filet", "piers", "schab", "karkowk", "wolow", "wieprz", "indyk",
@@ -78,16 +81,31 @@ const KEYWORDS: Record<Exclude<Category, "inne">, string[]> = {
   mrozonki: ["mrozon", "lody", "lodow", "frytki"],
   napoje: [
     "wod", "sok", "cola", "coca", "pepsi", "napoj", "piw", "wino", "wina", "energetyk",
-    "lemoniad", "kompot", "oranzad", "tonik", "sprite", "fanta", "nektar",
+    "lemoniad", "kompot", "oranzad", "tonik", "sprite", "fanta", "nektar", "7up", "mirind",
   ],
   slodycze: [
     "czekolad", "cukierk", "baton", "ciastk", "ciasto", "wafel", "wafl", "chips", "paluszk",
     "zelk", "lizak", "herbatnik", "drozdzowk", "paczk", "krakers", "popcorn", "orzesz", "nutell",
   ],
   chemia: [
-    "papier", "recznik", "mydl", "szampon", "pasta do zeb", "plyn", "proszek", "kapsulk",
-    "gabk", "worki", "folia", "zmywa", "domestos", "chusteczk", "pieluch", "dezodorant",
-    "zel pod prysznic", "szczoteczk", "wybielacz", "odplamiacz", "serwetk", "odswiezacz",
+    "papier", "recznik", "plyn", "proszek", "kapsulk", "gabk", "worki", "worek", "folia",
+    "zmywa", "domestos", "wybielacz", "odplamiacz", "serwetk", "odswiezacz", "zarowk",
+    "bateri", "swieczk", "zapalk", "scierk", "mop", "miotl", "rekawiczk", "tabletki do zmyw",
+  ],
+  zdrowie: [
+    "mydl", "szampon", "odzywk", "pasta do zeb", "szczoteczk", "zel pod prysznic", "dezodorant",
+    "antyperspirant", "krem", "balsam", "chusteczk", "pieluch", "podpask", "tampon", "patyczk",
+    "wacik", "plaster", "witamin", "apap", "ibuprom", "paracetamol", "lek", "tabletk", "syrop",
+    "masc", "kosmetyk", "golark", "maszynk", "nic dentystyczn", "plyn do plukania", "perfum",
+  ],
+  zwierzeta: [
+    "karma", "karmy", "zwirek", "zwirku", "przysmak", "dla psa", "dla kota", "kocia", "psia",
+    "smycz", "obroz", "whiskas", "pedigree", "felix", "sheba", "friskies",
+  ],
+  elektronika: [
+    "iphon", "telefon", "smartfon", "ladowark", "kabel", "sluchawk", "airpods", "ipad", "tablet",
+    "laptop", "myszk", "klawiatur", "pendrive", "karta pamieci", "powerbank", "glosnik",
+    "monitor", "telewizor", "pilot", "router", "konsol", "playstation", "xbox", "samsung",
   ],
 };
 
@@ -113,9 +131,13 @@ function normalize(text: string): string {
 export function guessCategory(name: string): Category {
   const text = normalize(name);
   const words = text.split(/[^a-z0-9]+/).filter(Boolean);
-  for (const [stem, category] of STEMS) {
-    const hit = stem.includes(" ") ? text.includes(stem) : words.some((w) => w.startsWith(stem));
-    if (hit) return category;
-  }
+  // 1. Frazy („proszek do pieczenia”) są najbardziej konkretne.
+  for (const [stem, category] of STEMS) if (stem.includes(" ") && text.includes(stem)) return category;
+  // 2. Pierwsze słowo to zwykle rzeczownik, który mówi, czym jest produkt:
+  //    „Sok pomarańczowy” to napój, choć zawiera „pomarańcz”.
+  const [head = "", ...rest] = words;
+  for (const [stem, category] of STEMS) if (!stem.includes(" ") && head.startsWith(stem)) return category;
+  // 3. Pozostałe słowa („Karma dla kota”, „Pasta do zębów” już wyżej).
+  for (const [stem, category] of STEMS) if (!stem.includes(" ") && rest.some((w) => w.startsWith(stem))) return category;
   return DEFAULT_CATEGORY;
 }

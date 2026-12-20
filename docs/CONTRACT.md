@@ -175,3 +175,36 @@ Przy tym samym polu wygrywa ostatni zapis; pola pominięte w PATCH zostają bez 
 Stary link i kod QR od razu przestają działać (`/lists/join` → `404`), członkowie zostają.
 Serwer wysyła `list.share_token` z `{share_token}`, żeby u wszystkich arkusz „Zaproś” pokazywał nowy link.
 
+
+## Historia i podpowiedzi
+
+Każde `POST /lists/{id}/items` zapisuje produkt w `item_history` (UPSERT po `lower(trim(name))`:
+`uses + 1`, nazwa, kategoria i ilość z ostatniego dodania). Usuwanie i „Wyczyść kupione” historii nie ruszają.
+`GET /lists/{id}/suggestions` → `SuggestionOut[]` (`name`, `category`, `quantity`, `uses`), najwyżej 40,
+posortowane po `uses` malejąco, potem po świeżości. Tylko członkowie (inni: `404`).
+Rozbiór tekstu („2 kg pomidorów” → nazwa, ilość, kategoria) robi klient (`@shoplist/core`, `smartAdd.ts`).
+
+## Kategorie (od migracji c3d9e1f47a20)
+
+`owoce_warzywa`, `pieczywo`, `nabial`, `mieso_ryby`, `spizarnia`, `mrozonki`, `napoje`, `slodycze`,
+`chemia`, `zdrowie`, `zwierzeta`, `elektronika`, `inne`. Baza pilnuje listy (`ck_items_category`).
+
+## Uczenie się na poprawkach
+
+`PATCH /items/{id}` ze zmianą `name` lub `category` aktualizuje historię: wpis starej nazwy
+wskazuje na nową nazwę i kategorię, nowa nazwa też trafia do historii. `SuggestionOut` ma `name_key`,
+po którym klient rozpoznaje stare (np. odmienione) formy.
+
+## Czyszczenie podpowiedzi
+
+`DELETE /lists/{id}/suggestions` → `204`, dowolny członek. Usuwa historię listy; produkty zostają.
+Dokładanie do istniejącego produktu („piwo” przy „Piwa 8”) to zwykły `PATCH /items/{id}` z nową
+`quantity`, liczony po stronie klienta (`mergeQuantity` w `@shoplist/core`).
+
+## Kosz i „Cofnij”
+
+`DELETE /items/{id}` nie kasuje wiersza, tylko ustawia `deleted_at` (produkt znika ze wszystkich
+odpowiedzi i liczników, serwer wysyła `item.deleted`). `POST /items/{id}/restore` → `ItemOut`
+w ciągu 10 minut (`TRASH_TTL`), później `410`. Serwer wysyła `item.restored` z całym produktem,
+a klient zdejmuje „nagrobek” tego id. Starsze wpisy kosza (i ich zdjęcia) znikają przy kolejnym
+usunięciu na tej liście.

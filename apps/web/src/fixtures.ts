@@ -1,5 +1,6 @@
 // Dane przykładowe dla Storybooka i testów. Kształt 1:1 z API (typy z OpenAPI).
 import type { Item, ListDetail, ListSummary, User } from "@shoplist/api-client";
+import type { Suggestion } from "@shoplist/core";
 
 export const ME: User = { id: "u-rafal", display_name: "Rafał", is_guest: true };
 export const ANIA: User = { id: "u-ania", display_name: "Ania", is_guest: true };
@@ -63,4 +64,17 @@ export const myLists: ListSummary[] = [
   { id: "l-1", name: "Biedronka w sobotę", owner_id: ME.id, created_at: "2026-11-14T08:00:00Z", updated_at: "2026-11-14T11:52:00Z", item_count: 7, checked_count: 3, member_count: 3 },
   { id: "l-2", name: "Impreza u Kuby", owner_id: KUBA.id, created_at: "2026-11-10T08:00:00Z", updated_at: "2026-11-13T19:00:00Z", item_count: 12, checked_count: 12, member_count: 5 },
   { id: "l-3", name: "Chemia do mieszkania", owner_id: ME.id, created_at: "2026-11-01T08:00:00Z", updated_at: "2026-11-09T10:00:00Z", item_count: 0, checked_count: 0, member_count: 1 },
+];
+
+/** Historia listy: to, co „często kupujesz” (chipy nad polem dodawania). */
+export const suggestions: Suggestion[] = [
+  { name: "Mleko", category: "nabial", quantity: "2 l", uses: 9 },
+  { name: "Banany", category: "owoce_warzywa", quantity: null, uses: 7 },
+  { name: "Chleb żytni", category: "pieczywo", quantity: null, uses: 6 },
+  { name: "Kawa", category: "spizarnia", quantity: null, uses: 4 },
+  { name: "Woda", category: "napoje", quantity: "6 but.", uses: 3 },
+  // Wpisy sprzed nowego parsera: chipy pokazują je po nowemu („iPhone”, „Mydła”), „Osiem” znika.
+  { name_key: "iphona", name: "Iphona", category: "inne", quantity: "1szt", uses: 2 },
+  { name_key: "osiem", name: "Osiem", category: "inne", quantity: null, uses: 2 },
+  { name_key: "mydel", name: "Mydeł", category: "inne", quantity: "8", uses: 1 },
 ];

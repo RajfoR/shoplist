@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 
 import { Avatar } from "./Avatar";
 import { CategorySelect } from "./CategorySelect";
-import { CameraIcon, PencilIcon } from "./Icons";
+import { CameraIcon, PencilIcon, TrashIcon } from "./Icons";
 import { PhotoViewer } from "./PhotoViewer";
 import { canTakePhoto, usePhotoInputs } from "./photoSource";
 
@@ -87,6 +87,15 @@ export function ItemRow(props: ItemRowProps) {
           </button>
         )
       )}
+      {/* Kosz widać po najechaniu myszą (na telefonie: przez edycję, a w mobilce gestem). */}
+      <button
+        type="button"
+        className="icon-button item__quick-delete"
+        onClick={() => onDelete(item.id)}
+        aria-label={`Usuń: ${item.name}`}
+      >
+        <TrashIcon />
+      </button>
       <button
         type="button"
         className="icon-button item__edit"

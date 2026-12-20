@@ -16,6 +16,7 @@ import {
 
 import { ApiError, NetworkError, type Api, type PhotoFile } from "./api";
 import { guessCategory } from "./categories";
+import { nameKey, type Suggestion } from "./smartAdd";
 import { applyPresence, describeEvent, MAX_NOTICES, type Notice } from "./live";
 import {
   optimisticCreate,
@@ -44,6 +45,8 @@ export interface ListState {
   notices: Notice[];
   /** Id produktów, do których właśnie wysyłamy zdjęcie (do miniatury „wysyłam”). */
   uploading: string[];
+  /** Historia listy (najczęściej kupowane), do podpowiedzi przy dodawaniu. */
+  suggestions: Suggestion[];
 }
 
 export interface SocketLike {
@@ -75,6 +78,7 @@ export class ListStore {
     online: [],
     notices: [],
     uploading: [],
+    suggestions: [],
   };
   private readonly listeners = new Set<() => void>();
   private socket: SocketLike | null = null;
@@ -127,6 +131,48 @@ export class ListStore {
     this.socket.start();
     // Nie czekamy na WS: jeśli socket nie wstanie, lista i tak się załaduje.
     void this.resync();
+    void this.loadSuggestions();
+  }
+
+  /** Podpowiedzi to dodatek: gdy się nie wczytają, formularz działa bez nich (bez toasta). */
+  private loadSuggestions = async (): Promise<void> => {
+    try {
+      const suggestions = await this.deps.api.getSuggestions(this.deps.listId);
+      if (!this.stopped) this.set({ suggestions });
+    } catch {
+      // celowo cicho
+    }
+  };
+
+  /** „Wyczyść podpowiedzi”: optymistycznie od razu pusto, przy błędzie wracają. */
+  clearSuggestions = async (): Promise<boolean> => {
+    const before = this.state.suggestions;
+    this.set({ suggestions: [] });
+    try {
+      await this.deps.api.clearSuggestions(this.deps.listId);
+      return true;
+    } catch (err) {
+      this.set({ suggestions: before });
+      this.fail(err);
+      return false;
+    }
+  };
+
+  /** Lokalnie to samo, co robi serwer (UPSERT): podpowiedzi od razu znają nowy produkt. */
+  private remember(item: Item): void {
+    const key = nameKey(item.name);
+    const old = this.state.suggestions.find((s) => nameKey(s.name) === key);
+    const entry: Suggestion = {
+      name: item.name,
+      category: item.category,
+      quantity: item.quantity,
+      uses: (old?.uses ?? 0) + 1,
+    };
+    const rest = this.state.suggestions.filter((s) => s !== old);
+    // Ta sama kolejność co na serwerze: więcej dodań wyżej, przy remisie świeższe.
+    const at = rest.findIndex((s) => s.uses <= entry.uses);
+    const suggestions = at === -1 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
+    this.set({ suggestions });
   }
 
   stop(): void {
@@ -165,6 +211,8 @@ export class ListStore {
   private handleEvent(event: ListEvent): void {
     if (this.snapshotsInFlight > 0) this.buffered.push(event);
     if (event.type === "item.deleted") this.tombstones.add(event.data.id);
+    // Przywrócony z kosza: zdejmujemy „nagrobek”, inaczej produkt by nie wrócił.
+    if (event.type === "item.restored") this.tombstones.delete(event.data.id);
     if (event.type === "items.cleared") event.data.ids.forEach((id) => this.tombstones.add(id));
     if (this.isTombstoned(event)) return;
     this.announce(event); // przed applyEvent: potrzebny stan sprzed zmiany
@@ -218,6 +266,7 @@ export class ListStore {
       updated_at: now,
     };
     this.updateList((l) => optimisticCreate(l, item));
+    this.remember(item);
 
     const created = this.enqueue(item.id, async () => {
       try {
@@ -338,6 +387,27 @@ export class ListStore {
         if (err instanceof ApiError && err.status === 404) return true; // ktoś usunął pierwszy
         this.tombstones.delete(itemId);
         this.updateList((l) => rollbackDelete(l, previous));
+        this.fail(err);
+        return false;
+      }
+    });
+  };
+
+  /**
+   * „Cofnij” po usunięciu: produkt wraca od razu (optymistycznie), serwer wyjmuje go z kosza
+   * i rozsyła `item.restored`, więc wraca też u innych. Za późno (kosz wyczyszczony): znika
+   * z powrotem i pokazujemy błąd.
+   */
+  restoreItem = (item: Item): Promise<boolean> => {
+    this.tombstones.delete(item.id);
+    this.updateList((l) => rollbackDelete(l, item));
+    return this.enqueue(item.id, async () => {
+      try {
+        this.applyServerItem(await this.deps.api.restoreItem(item.id));
+        return true;
+      } catch (err) {
+        this.tombstones.add(item.id);
+        this.updateList((l) => optimisticDelete(l, item.id));
         this.fail(err);
         return false;
       }
