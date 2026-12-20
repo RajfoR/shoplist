@@ -290,6 +290,38 @@ async def remember_item(session: AsyncSession, item: Item) -> None:
     )
 
 
+async def learn_correction(session: AsyncSession, old_name: str, item: Item) -> None:
+    """Poprawka nazwy albo kategorii uczy historię listy.
+
+    Wpis starej nazwy („iphona”) zaczyna wskazywać na poprawioną nazwę i kategorię
+    („iPhone”, elektronika), więc następnym razem klient sam to podstawi. Nowa nazwa
+    też trafia do historii (bez zwiększania licznika dodań).
+    """
+    await session.execute(
+        update(ItemHistory)
+        .where(
+            ItemHistory.list_id == item.list_id,
+            ItemHistory.name_key == old_name.strip().lower(),
+        )
+        .values(name=item.name, category=item.category)
+    )
+    stmt = pg_insert(ItemHistory).values(
+        list_id=item.list_id,
+        name_key=item.name.strip().lower(),
+        name=item.name,
+        category=item.category,
+        quantity=item.quantity,
+        uses=1,
+        last_used=utcnow(),
+    )
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[ItemHistory.list_id, ItemHistory.name_key],
+            set_={"name": stmt.excluded.name, "category": stmt.excluded.category},
+        )
+    )
+
+
 @router.get("/lists/{list_id}/suggestions", response_model=list[SuggestionOut])
 async def suggestions(
     list_id: uuid.UUID,

@@ -16,6 +16,9 @@ Category = Literal[
     "napoje",
     "slodycze",
     "chemia",
+    "zdrowie",
+    "zwierzeta",
+    "elektronika",
     "inne",
 ]
 CATEGORIES: tuple[str, ...] = get_args(Category)

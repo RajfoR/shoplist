@@ -23,7 +23,13 @@ def test_history_counts_and_survives_deletion(client, alice, bob, shared_list):
     assert res.status_code == 200
     first, second = res.json()
     # Mleko dodane 2 razy (choć raz usunięte), z ostatnią ilością i nazwą.
-    assert first == {"name": "mleko", "category": "nabial", "quantity": "1 l", "uses": 2}
+    assert first == {
+        "name_key": "mleko",
+        "name": "mleko",
+        "category": "nabial",
+        "quantity": "1 l",
+        "uses": 2,
+    }
     assert second["name"] == "Chleb"
 
 
@@ -33,3 +39,25 @@ def test_suggestions_are_per_list_and_members_only(client, alice, bob, shared_li
     assert client.get(f"/lists/{shared_list['id']}/suggestions", headers=h(alice)).json() == []
     # Bob nie jest członkiem drugiej listy: 404, jak wszędzie.
     assert client.get(f"/lists/{other['id']}/suggestions", headers=h(bob)).status_code == 404
+
+
+def test_correction_teaches_history(client, alice, shared_list):
+    """Poprawka „Iphona” → „iPhone” (elektronika): stary wpis wskazuje na poprawioną nazwę."""
+    list_id = shared_list["id"]
+    item = add(client, list_id, alice, "Iphona", "2")
+    res = client.patch(
+        f"/items/{item['id']}", json={"name": "iPhone", "category": "elektronika"}, headers=h(alice)
+    )
+    assert res.status_code == 200
+    by_key = {
+        s["name_key"]: s
+        for s in client.get(f"/lists/{list_id}/suggestions", headers=h(alice)).json()
+    }
+    assert by_key["iphona"]["name"] == "iPhone"
+    assert by_key["iphona"]["category"] == "elektronika"
+    assert by_key["iphone"]["category"] == "elektronika"
+
+
+def test_new_categories_are_accepted(client, alice, shared_list):
+    for category in ["zdrowie", "zwierzeta", "elektronika"]:
+        add(client, shared_list["id"], alice, f"Produkt {category}", category=category)

@@ -18,7 +18,7 @@ import { usePhotoPicker } from "./usePhotoPicker";
 
 /**
  * Dolny pasek dodawania. Górny rząd: kategoria (pigułka) i skaner.
- * Dolny rząd: nazwa (z aparatem w środku), ilość, „+”.
+ * Dolny rząd: nazwa (z aparatem w środku) i „+”. Ilość piszesz w nazwie („2 kg jabłek”).
  * Osobny plik, bo ListScreen robił się za długi, a formularz da się testować w izolacji.
  */
 export interface AddItemFormProps {
@@ -34,7 +34,6 @@ export interface AddItemFormProps {
 
 export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList = [] }: AddItemFormProps) {
   const [name, setName] = useState("");
-  const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
   const [categoryTouched, setCategoryTouched] = useState(false);
@@ -43,7 +42,8 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Ten sam parser co na webie (@shoplist/core): „2 kg pomidorów” → Pomidory · 2 kg.
-  const parsed = parseItemInput(name);
+  // Historia listy uczy parser: poprawione nazwy i kategorie wracają same.
+  const parsed = parseItemInput(name, suggestions);
   const single = parsed.length === 1 ? parsed[0]! : null;
   const chips = suggest(name, suggestions, onList);
   const showPreview = single !== null && (single.quantity !== null || nameKey(single.name) !== nameKey(name));
@@ -51,7 +51,7 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
   const changeName = (value: string) => {
     setName(value);
     if (!categoryTouched) {
-      const items = parseItemInput(value);
+      const items = parseItemInput(value, suggestions);
       setCategory(items.length === 1 ? items[0]!.category : guessCategory(value));
     }
   };
@@ -59,7 +59,6 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
   const addSuggestion = (s: Suggestion) => {
     onAdd(s.name, s.quantity, s.category);
     setName("");
-    setQuantity("");
     setCategory(DEFAULT_CATEGORY);
     setCategoryTouched(false);
   };
@@ -70,12 +69,10 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
       for (const p of parsed) onAdd(p.name, p.quantity, p.category);
     } else {
       const item = single!;
-      const qty = quantity.trim() || item.quantity;
-      if (photoUri) onAdd(item.name, qty, category, photoUri);
-      else onAdd(item.name, qty, category);
+      if (photoUri) onAdd(item.name, item.quantity, category, photoUri);
+      else onAdd(item.name, item.quantity, category);
     }
     setName("");
-    setQuantity("");
     setCategory(DEFAULT_CATEGORY);
     setCategoryTouched(false);
     setPhotoUri(null);
@@ -107,7 +104,7 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
             <View style={[styles.preview, { backgroundColor: c.accentSoft }]} accessibilityLiveRegion="polite">
               <Text style={[styles.previewText, { color: c.accent }]}>
                 {single.name}
-                {(quantity.trim() || single.quantity) && ` · ${quantity.trim() || single.quantity}`}
+                {single.quantity && ` · ${single.quantity}`}
               </Text>
             </View>
           )}
@@ -192,16 +189,6 @@ export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList
             </Pressable>
           )}
         </View>
-        <TextInput
-          value={quantity}
-          onChangeText={setQuantity}
-          onSubmitEditing={submit}
-          placeholder={single?.quantity ?? "ile?"}
-          placeholderTextColor={c.muted}
-          maxLength={40}
-          accessibilityLabel="Ilość"
-          style={[field, styles.qty]}
-        />
         <Pressable
           onPress={submit}
           disabled={!name.trim()}
@@ -266,7 +253,6 @@ const styles = StyleSheet.create({
   scanText: { fontSize: 14, fontWeight: "600" },
   glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
   field: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
-  qty: { width: 64 },
   nameWithCamera: { flex: 1, minWidth: 0, paddingRight: 44 },
   // Aparat albo miniatura dołączonego zdjęcia, przyklejone do prawej krawędzi pola nazwy.
   attach: {

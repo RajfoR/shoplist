@@ -8,7 +8,7 @@ from app.auth import current_user
 from app.db import get_session
 from app.models import User
 from app.realtime import manager
-from app.routers.lists import touch_list
+from app.routers.lists import learn_correction, touch_list
 from app.schemas import ItemOut, ItemUpdate
 
 router = APIRouter(tags=["items"])
@@ -22,6 +22,7 @@ async def update_item(
     session: AsyncSession = Depends(get_session),
 ) -> ItemOut:
     item = await get_item_for_member(session, item_id, user.id)
+    old_name = item.name
     changes = body.model_dump(exclude_unset=True)
     if "name" in changes and changes["name"] is not None:
         item.name = changes["name"].strip()
@@ -33,6 +34,8 @@ async def update_item(
         item.checked = changes["checked"]
     item.version += 1
     await touch_list(session, item.list_id)
+    if "name" in changes or "category" in changes:
+        await learn_correction(session, old_name, item)
     await session.commit()
     out = ItemOut.model_validate(item)
     await manager.publish(item.list_id, "item.updated", out, user.id)

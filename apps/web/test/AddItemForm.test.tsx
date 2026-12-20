@@ -3,15 +3,15 @@ import userEvent from "@testing-library/user-event";
 
 import { AddItemForm } from "../src/components/AddItemForm";
 
-test("dodaje przycięte wartości, czyści pola i zostawia fokus w nazwie", async () => {
+test("ilość w nazwie, przycięte spacje, czyści pole i zostawia w nim fokus", async () => {
   const onAdd = jest.fn();
   const user = userEvent.setup();
   render(<AddItemForm onAdd={onAdd} />);
 
   const name = screen.getByRole("textbox", { name: "Co kupić?" });
-  await user.type(name, "  Jabłka ");
-  await user.type(screen.getByRole("textbox", { name: "Ilość" }), " 2 kg ");
-  await user.keyboard("{Enter}");
+  await user.type(name, "  Jabłka 2 kg {Enter}");
+  // Osobnego pola na ilość już nie ma: wszystko w jednym polu.
+  expect(screen.queryByRole("textbox", { name: "Ilość" })).toBeNull();
 
   expect(onAdd).toHaveBeenCalledWith("Jabłka", "2 kg", "owoce_warzywa");
   expect(name).toHaveProperty("value", "");

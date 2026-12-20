@@ -21,7 +21,8 @@ describe("guessCategory", () => {
     ["Coca-Cola", "napoje"],
     ["Żelki", "slodycze"],
     ["Papier toaletowy", "chemia"],
-    ["Bateria AA", "inne"],
+    ["Bateria AA", "chemia"],
+    ["Gwoździe", "inne"],
   ])("%s → %s", (name, expected) => {
     expect(guessCategory(name)).toBe(expected);
   });
@@ -41,13 +42,13 @@ describe("groupByCategory", () => {
   });
 
   test("nieznana kategoria (np. ze starszego serwera) trafia do „Inne”", () => {
-    const groups = groupByCategory([item("a", { category: "elektronika" as never })]);
+    const groups = groupByCategory([item("a", { category: "samochody" as never })]);
     expect(groups.map((g) => g.category.id)).toEqual(["inne"]);
   });
 });
 
 test("każda kategoria ma polską nazwę i własny kolor; „Inne” na końcu", () => {
-  expect(CATEGORIES).toHaveLength(10);
+  expect(CATEGORIES).toHaveLength(13);
   expect(new Set(CATEGORIES.map((c) => c.color)).size).toBe(CATEGORIES.length);
   for (const c of CATEGORIES) expect(c.color).toMatch(/^#[0-9a-f]{6}$/);
   expect(CATEGORIES.at(-1)!.id).toBe("inne");

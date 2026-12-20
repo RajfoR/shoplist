@@ -339,7 +339,7 @@ export interface components {
              * @default inne
              * @enum {string}
              */
-            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
         };
         /** ItemOut */
         ItemOut: {
@@ -361,7 +361,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
             /** Photo */
             photo: string | null;
             /** Checked */
@@ -391,7 +391,7 @@ export interface components {
             /** Quantity */
             quantity?: string | null;
             /** Category */
-            category?: ("owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne") | null;
+            category?: ("owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne") | null;
             /** Checked */
             checked?: boolean | null;
         };
@@ -544,13 +544,15 @@ export interface components {
          * @description Produkt z historii listy: podpowiedź przy dodawaniu.
          */
         SuggestionOut: {
+            /** Name Key */
+            name_key: string;
             /** Name */
             name: string;
             /**
              * Category
              * @enum {string}
              */
-            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
             /** Quantity */
             quantity: string | null;
             /** Uses */

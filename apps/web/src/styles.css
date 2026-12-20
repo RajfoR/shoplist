@@ -1227,11 +1227,6 @@ p {
 }
 
 /* Telefon: węższa ilość i okrągły „+”, żeby nazwa z aparatem zmieściła się w rzędzie. */
-.add-item .field--qty {
-  flex-basis: 4rem;
-  width: 4rem;
-}
-
 .add-item__submit {
   flex: none;
   width: 48px;
@@ -1250,11 +1245,6 @@ p {
 }
 
 @media (min-width: 640px) {
-  .add-item .field--qty {
-    flex-basis: 5.5rem;
-    width: 5.5rem;
-  }
-
   .add-item__submit {
     width: auto;
     padding: 0 20px;

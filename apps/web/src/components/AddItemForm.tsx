@@ -29,7 +29,6 @@ export interface AddItemFormProps {
 
 export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions = [], onList = [] }: AddItemFormProps) {
   const [name, setName] = useState("");
-  const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   // Po ręcznym wyborze kategorii przestajemy ją zgadywać: wybór użytkownika wygrywa.
   const [categoryTouched, setCategoryTouched] = useState(false);
@@ -37,14 +36,15 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
   const nameRef = useRef<HTMLInputElement>(null);
 
   // Na bieżąco: co aplikacja rozumie z wpisanego tekstu („2 kg pomidorów” → Pomidory · 2 kg).
-  const parsed = parseItemInput(name);
+  // Historia listy uczy parser: poprawione nazwy i kategorie wracają same.
+  const parsed = parseItemInput(name, suggestions);
   const single = parsed.length === 1 ? parsed[0]! : null;
   const chips = suggest(name, suggestions, onList);
 
   const changeName = (value: string) => {
     setName(value);
     if (!categoryTouched) {
-      const items = parseItemInput(value);
+      const items = parseItemInput(value, suggestions);
       setCategory(items.length === 1 ? items[0]!.category : guessCategory(value));
     }
   };
@@ -52,7 +52,6 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
   // Po dodaniu fokus zostaje w polu: kilka rzeczy pod rząd bez dotykania ekranu.
   const reset = () => {
     setName("");
-    setQuantity("");
     setCategory(DEFAULT_CATEGORY);
     setCategoryTouched(false);
     setPhoto(null);
@@ -75,10 +74,8 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
       return;
     }
     const item = single!;
-    // Ręcznie wpisana ilość wygrywa z rozpoznaną z tekstu.
-    const qty = quantity.trim() || item.quantity;
-    if (photo) onAdd(item.name, qty, category, photo);
-    else onAdd(item.name, qty, category);
+    if (photo) onAdd(item.name, item.quantity, category, photo);
+    else onAdd(item.name, item.quantity, category);
     reset();
   };
 
@@ -105,7 +102,7 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
         {single && (single.quantity || nameKey(single.name) !== nameKey(name)) && (
           <span className="add-item__preview" aria-live="polite">
             {single.name}
-            {(quantity.trim() || single.quantity) && <span className="add-item__preview-qty">{quantity.trim() || single.quantity}</span>}
+            {single.quantity && <span className="add-item__preview-qty">{single.quantity}</span>}
           </span>
         )}
         {chips.length > 0 && (
@@ -155,16 +152,7 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions =
             />
           )}
         </div>
-        <input
-          className="field field--qty"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-          placeholder={single?.quantity ?? "ile?"}
-          aria-label="Ilość"
-          maxLength={40}
-          disabled={disabled}
-        />
-        {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce): więcej miejsca na nazwę. */}
+        {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce). Ilości nie ma w osobnym polu: piszesz ją w nazwie („2 kg jabłek”). */}
         <button type="submit" className="button add-item__submit" disabled={disabled || parsed.length === 0} aria-label="Dodaj">
           <span className="add-item__submit-text">Dodaj</span>
           <span className="add-item__submit-plus" aria-hidden>

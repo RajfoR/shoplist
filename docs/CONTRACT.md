@@ -183,3 +183,14 @@ Każde `POST /lists/{id}/items` zapisuje produkt w `item_history` (UPSERT po `lo
 `GET /lists/{id}/suggestions` → `SuggestionOut[]` (`name`, `category`, `quantity`, `uses`), najwyżej 40,
 posortowane po `uses` malejąco, potem po świeżości. Tylko członkowie (inni: `404`).
 Rozbiór tekstu („2 kg pomidorów” → nazwa, ilość, kategoria) robi klient (`@shoplist/core`, `smartAdd.ts`).
+
+## Kategorie (od migracji c3d9e1f47a20)
+
+`owoce_warzywa`, `pieczywo`, `nabial`, `mieso_ryby`, `spizarnia`, `mrozonki`, `napoje`, `slodycze`,
+`chemia`, `zdrowie`, `zwierzeta`, `elektronika`, `inne`. Baza pilnuje listy (`ck_items_category`).
+
+## Uczenie się na poprawkach
+
+`PATCH /items/{id}` ze zmianą `name` lub `category` aktualizuje historię: wpis starej nazwy
+wskazuje na nową nazwę i kategorię, nowa nazwa też trafia do historii. `SuggestionOut` ma `name_key`,
+po którym klient rozpoznaje stare (np. odmienione) formy.

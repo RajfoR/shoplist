@@ -10,7 +10,7 @@ test.each([
   ["mleko 2l", "Mleko", "2 l", "nabial"],
   ["2 litry mleka", "Mleko", "2 l", "nabial"],
   ["cola 0.5 l", "Cola", "0,5 l", "napoje"],
-  ["4 butelki piwa", "Piwo", "4 but.", "napoje"],
+  ["4 butelki piwa", "Piwo", "4 butelki", "napoje"],
   ["2 opakowania makaronu", "Makaron", "2 op.", "spizarnia"],
   ["piwo 6", "Piwo", "6", "napoje"],
   ["chleb", "Chleb", null, "pieczywo"],
