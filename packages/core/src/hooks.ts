@@ -106,6 +106,8 @@ export interface UseListResult extends ListState {
   deleteList: ListStore["deleteList"];
   removeMember: ListStore["removeMember"];
   resetShareToken: ListStore["resetShareToken"];
+  clearSuggestions: ListStore["clearSuggestions"];
+  restoreItem: ListStore["restoreItem"];
   clearError: ListStore["clearError"];
   dismissNotice: ListStore["dismissNotice"];
   resync: ListStore["resync"];
@@ -152,6 +154,8 @@ export function useList(listId: string): UseListResult {
     deleteList: store.deleteList,
     removeMember: store.removeMember,
     resetShareToken: store.resetShareToken,
+    clearSuggestions: store.clearSuggestions,
+    restoreItem: store.restoreItem,
     clearError: store.clearError,
     dismissNotice: store.dismissNotice,
     resync: store.resync,

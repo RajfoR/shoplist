@@ -1,16 +1,26 @@
-import type { Category } from "@shoplist/api-client";
-import { DEFAULT_CATEGORY, guessCategory } from "@shoplist/core";
+import type { Category, Item } from "@shoplist/api-client";
+import {
+  categoryInfo,
+  DEFAULT_CATEGORY,
+  findDuplicate,
+  guessCategory,
+  mergeQuantity,
+  nameKey,
+  parseItemInput,
+  suggest,
+  type Suggestion,
+} from "@shoplist/core";
 import { useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import type { Colors } from "../theme";
-import { CategoryPicker } from "./CategoryPicker";
+import { CategoryDot, CategoryPicker } from "./CategoryPicker";
 import { CameraIcon } from "./Icons";
 import { usePhotoPicker } from "./usePhotoPicker";
 
 /**
  * Dolny pasek dodawania. Górny rząd: kategoria (pigułka) i skaner.
- * Dolny rząd: nazwa (z aparatem w środku), ilość, „+”.
+ * Dolny rząd: nazwa (z aparatem w środku) i „+”. Ilość piszesz w nazwie („2 kg jabłek”).
  * Osobny plik, bo ListScreen robił się za długi, a formularz da się testować w izolacji.
  */
 export interface AddItemFormProps {
@@ -18,11 +28,18 @@ export interface AddItemFormProps {
   /** `photoUri`: lokalny plik zdjęcia z aparatu, jeśli użytkownik je dołączył. */
   onAdd: (name: string, qty: string | null, category: Category, photoUri?: string) => void;
   onScan: () => void;
+  /** Historia listy: chipy „Często kupujesz” i autouzupełnianie (jak na webie). */
+  suggestions?: Suggestion[];
+  /** Nazwy produktów, które już czekają na liście (tych nie podpowiadamy). */
+  onList?: string[];
+  /** Produkty na liście: ten sam produkt („piwo” przy „Piwa 8”) dokłada ilość zamiast duplikatu. */
+  items?: Item[];
+  onMerge?: (id: string, quantity: string) => void;
 }
 
-export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
+export function AddItemForm(props: AddItemFormProps) {
+  const { colors: c, onAdd, onScan, suggestions = [], onList = [], items = [], onMerge } = props;
   const [name, setName] = useState("");
-  const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
   // Po ręcznym wyborze przestajemy zgadywać: wybór użytkownika wygrywa (tak samo jak na webie).
   const [categoryTouched, setCategoryTouched] = useState(false);
@@ -30,18 +47,49 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
   const photo = usePhotoPicker(name.trim() || "nowy produkt", setPhotoUri);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
+  // Ten sam parser co na webie (@shoplist/core): „2 kg pomidorów” → Pomidory · 2 kg.
+  // Historia listy uczy parser: poprawione nazwy i kategorie wracają same.
+  const parsed = parseItemInput(name, suggestions);
+  const single = parsed.length === 1 ? parsed[0]! : null;
+  const chips = suggest(name, suggestions, onList);
+  const found = single && onMerge && !photoUri ? findDuplicate(single.name, items) : undefined;
+  const merged = found ? mergeQuantity(found.quantity, single!.quantity) : null;
+  // Niezgodne jednostki („3 szt.” przy „2 kg”): osobna pozycja, zwykłe „Dodaj” (jak na webie).
+  const duplicate = found && (merged !== null || single!.quantity === null) ? found : undefined;
+  const mergeOrAdd = (p: { name: string; quantity: string | null; category: Category }) => {
+    const dup = onMerge ? findDuplicate(p.name, items) : undefined;
+    const next = dup ? mergeQuantity(dup.quantity, p.quantity) : null;
+    if (dup && next !== null) onMerge?.(dup.id, next);
+    else if (dup && p.quantity === null) return; // już jest, nic nie robimy
+    else onAdd(p.name, p.quantity, p.category);
+  };
+  const showPreview = single !== null && (single.quantity !== null || nameKey(single.name) !== nameKey(name));
+
   const changeName = (value: string) => {
     setName(value);
-    if (!categoryTouched) setCategory(guessCategory(value));
+    if (!categoryTouched) {
+      const items = parseItemInput(value, suggestions);
+      setCategory(items.length === 1 ? items[0]!.category : guessCategory(value));
+    }
+  };
+
+  const addSuggestion = (s: Suggestion) => {
+    onAdd(s.name, s.quantity, s.category);
+    setName("");
+    setCategory(DEFAULT_CATEGORY);
+    setCategoryTouched(false);
   };
 
   const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (photoUri) onAdd(trimmed, quantity.trim() || null, category, photoUri);
-    else onAdd(trimmed, quantity.trim() || null, category);
+    if (parsed.length === 0) return;
+    if (parsed.length > 1) {
+      for (const p of parsed) mergeOrAdd(p);
+    } else {
+      const item = single!;
+      if (photoUri) onAdd(item.name, item.quantity, category, photoUri);
+      else mergeOrAdd({ ...item, category });
+    }
     setName("");
-    setQuantity("");
     setCategory(DEFAULT_CATEGORY);
     setCategoryTouched(false);
     setPhotoUri(null);
@@ -55,6 +103,59 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
     <View style={styles.wrap}>
       {/* Dwa rzędy zamiast jednego: na telefonie 360 dp pięć kontrolek w rzędzie zostawiało
           na nazwę produktu ~70 dp. Teraz pole nazwy ma prawie całą szerokość ekranu. */}
+      {(chips.length > 0 || showPreview || parsed.length > 1 || duplicate) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.chips}
+        >
+          {parsed.length > 1 && (
+            <View style={[styles.preview, { backgroundColor: c.accentSoft }]}>
+              <Text style={[styles.previewText, { color: c.accent }]}>
+                Dodasz {parsed.length} {parsed.length < 5 ? "produkty" : "produktów"}
+              </Text>
+            </View>
+          )}
+          {duplicate && single && (
+            <View style={[styles.preview, { backgroundColor: c.grid }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.previewText, { color: c.pending }]}>
+                Już na liście: {duplicate.name}
+                {merged !== null
+                  ? ` · ${duplicate.quantity ?? "bez ilości"} → ${merged}`
+                  : duplicate.quantity
+                    ? ` · ${duplicate.quantity}`
+                    : ""}
+              </Text>
+            </View>
+          )}
+          {!duplicate && showPreview && single && (
+            <View style={[styles.preview, { backgroundColor: c.accentSoft }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.previewText, { color: c.accent }]}>
+                {single.name}
+                {single.quantity && ` · ${single.quantity}`}
+              </Text>
+            </View>
+          )}
+          {!name.trim() && chips.length > 0 && <Text style={[styles.chipsLabel, { color: c.muted }]}>Często:</Text>}
+          {chips.map((s) => (
+            <Pressable
+              key={s.name}
+              onPress={() => addSuggestion(s)}
+              accessibilityRole="button"
+              accessibilityLabel={`Dodaj ${s.name}${s.quantity ? `, ${s.quantity}` : ""}`}
+              style={({ pressed }) => [
+                styles.chip,
+                { backgroundColor: c.paper, borderColor: c.line, transform: [{ scale: pressed ? 0.95 : 1 }] },
+              ]}
+            >
+              <CategoryDot color={categoryInfo(s.category).color} />
+              <Text style={[styles.chipText, { color: c.ink }]}>{s.name}</Text>
+              {s.quantity && <Text style={[styles.chipText, { color: c.muted }]}>{s.quantity}</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       <View style={styles.tools}>
         <CategoryPicker
           variant="pill"
@@ -87,9 +188,9 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
             onSubmitEditing={submit}
             submitBehavior="submit"
             returnKeyType="done"
-            placeholder="Co kupić?"
+            placeholder="np. 2 kg jabłek"
             placeholderTextColor={c.muted}
-            maxLength={120}
+            maxLength={600}
             accessibilityLabel="Co kupić?"
             style={[field, styles.nameWithCamera]}
           />
@@ -117,21 +218,11 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
             </Pressable>
           )}
         </View>
-        <TextInput
-          value={quantity}
-          onChangeText={setQuantity}
-          onSubmitEditing={submit}
-          placeholder="ile?"
-          placeholderTextColor={c.muted}
-          maxLength={40}
-          accessibilityLabel="Ilość"
-          style={[field, styles.qty]}
-        />
         <Pressable
           onPress={submit}
           disabled={!name.trim()}
           accessibilityRole="button"
-          accessibilityLabel="Dodaj"
+          accessibilityLabel={duplicate ? (merged !== null ? "Dołóż" : "OK") : "Dodaj"}
           style={({ pressed }) => [
             styles.addButton,
             styles.addSquare,
@@ -161,6 +252,20 @@ function BarcodeGlyph({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: "row", alignItems: "center", gap: 6, paddingBottom: 2 },
+  chipsLabel: { fontSize: 13, fontWeight: "500" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
+  chipText: { fontSize: 14, fontWeight: "500" },
+  preview: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center" },
+  previewText: { fontSize: 14, fontWeight: "600" },
   flex: { flex: 1, minWidth: 0 },
   wrap: { gap: 8 },
   tools: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
@@ -177,7 +282,6 @@ const styles = StyleSheet.create({
   scanText: { fontSize: 14, fontWeight: "600" },
   glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
   field: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
-  qty: { width: 64 },
   nameWithCamera: { flex: 1, minWidth: 0, paddingRight: 44 },
   // Aparat albo miniatura dołączonego zdjęcia, przyklejone do prawej krawędzi pola nazwy.
   attach: {

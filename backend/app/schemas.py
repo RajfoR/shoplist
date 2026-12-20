@@ -113,6 +113,17 @@ class ListSummary(ListOut):
     member_count: int
 
 
+class SuggestionOut(ORM):
+    """Produkt z historii listy: podpowiedź przy dodawaniu."""
+
+    # Klucz wpisu (małe litery): klient dopasowuje po nim także odmienione formy.
+    name_key: str
+    name: str
+    category: Category
+    quantity: str | None
+    uses: int
+
+
 class ShareTokenOut(BaseModel):
     share_token: str
 

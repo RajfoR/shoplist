@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ListView, type ListViewProps } from "../src/components/ListView";
@@ -54,30 +54,24 @@ test("członek, który nie jest właścicielem, nie widzi usuwania listy w menu"
   expect(screen.queryByRole("menuitem", { name: "Usuń listę" })).toBeNull();
 });
 
-test("usunięty produkt można cofnąć, a do serwera idzie dopiero po 5 s", async () => {
-  jest.useFakeTimers();
-  try {
-    const { props } = setup();
-    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-    const item = props.list.items[0]!;
-    await user.click(screen.getByRole("button", { name: `Edytuj: ${item.name}` }));
-    await user.click(screen.getByRole("button", { name: "Usuń" }));
-    expect(screen.getByText(`Usunięto: ${item.name}`)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: `Edytuj: ${item.name}` })).toBeNull();
-    expect(props.onDelete).not.toHaveBeenCalled();
+test("usunięcie idzie od razu, a „Cofnij” przywraca produkt", async () => {
+  const onRestore = jest.fn();
+  const { props, user } = setup({ onRestore });
+  const item = props.list.items[0]!;
+  await user.click(screen.getByRole("button", { name: `Edytuj: ${item.name}` }));
+  await user.click(screen.getByRole("button", { name: "Usuń" }));
+  // Do serwera od razu: u innych znika w tej samej chwili.
+  expect(props.onDelete).toHaveBeenCalledWith(item.id);
+  expect(screen.getByText(`Usunięto: ${item.name}`)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Cofnij" }));
+  expect(onRestore).toHaveBeenCalledWith(item);
+});
 
-    await user.click(screen.getByRole("button", { name: "Cofnij" }));
-    expect(screen.getByRole("button", { name: `Edytuj: ${item.name}` })).toBeTruthy();
-    act(() => jest.advanceTimersByTime(6000));
-    expect(props.onDelete).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("button", { name: `Edytuj: ${item.name}` }));
-    await user.click(screen.getByRole("button", { name: "Usuń" }));
-    act(() => jest.advanceTimersByTime(5000));
-    expect(props.onDelete).toHaveBeenCalledWith(item.id);
-  } finally {
-    jest.useRealTimers();
-  }
+test("ikona kosza w wierszu usuwa bez wchodzenia w edycję", async () => {
+  const { props, user } = setup({ onRestore: jest.fn() });
+  const item = props.list.items[0]!;
+  await user.click(screen.getByRole("button", { name: `Usuń: ${item.name}` }));
+  expect(props.onDelete).toHaveBeenCalledWith(item.id);
 });
 
 test("właściciel generuje nowy link zaproszenia po potwierdzeniu", async () => {

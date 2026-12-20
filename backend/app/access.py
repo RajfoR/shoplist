@@ -31,7 +31,7 @@ async def get_list_for_member(
 
 
 async def get_item_for_member(
-    session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID
+    session: AsyncSession, item_id: uuid.UUID, user_id: uuid.UUID, *, deleted: bool = False
 ) -> Item:
     """Produkt do zmiany, zablokowany do końca transakcji.
 
@@ -43,6 +43,9 @@ async def get_item_for_member(
         select(Item)
         .join(ListMember, ListMember.list_id == Item.list_id)
         .where(Item.id == item_id, ListMember.user_id == user_id)
+        # Produkt w koszu jest dla zwykłych operacji jak usunięty (404);
+        # widzi go tylko przywracanie.
+        .where(Item.deleted_at.is_not(None) if deleted else Item.deleted_at.is_(None))
         .with_for_update(of=Item)
     )
     item = await session.scalar(stmt)

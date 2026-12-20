@@ -87,6 +87,8 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
       if (event.data.checked && before && !before.checked) return notice(`odhacza „${event.data.name}”`);
       return null;
     }
+    case "item.restored":
+      return notice(`przywraca „${event.data.name}”`);
     case "item.deleted": {
       const before = list.items.find((i) => i.id === event.data.id);
       return before ? notice(`usuwa „${before.name}”`) : null;

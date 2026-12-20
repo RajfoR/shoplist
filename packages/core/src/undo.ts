@@ -1,51 +1,56 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Ile czasu jest na „Cofnij”, zanim usunięcie naprawdę pójdzie do serwera. */
+/** Jak długo widać toast „Usunięto · Cofnij”. */
 export const UNDO_MS = 5000;
 
 /**
- * Usuwanie z możliwością cofnięcia (toast „Usunięto mleko · Cofnij”).
+ * Usuwanie z „Cofnij” (toast „Usunięto: mleko · Cofnij”).
  *
- * Element od razu znika z ekranu (`pending`), ale do serwera trafia dopiero po
- * UNDO_MS. „Cofnij” w tym czasie po prostu anuluje licznik, więc nic nie trzeba
- * odtwarzać (zdjęcie i kolejność zostają). Kolejne usunięcie albo wyjście z ekranu
- * od razu zatwierdza poprzednie, żeby nic nie zginęło.
+ * Usunięcie idzie do serwera OD RAZU, więc u wszystkich produkt znika w tej samej chwili
+ * (to aplikacja „na żywo”). Serwer trzyma go w koszu, a „Cofnij” go przywraca
+ * (`restore`), też u wszystkich. Hook pilnuje tylko toasta: co pokazać i jak długo.
  */
-export function useUndoableDelete<T extends { id: string }>(commit: (item: T) => void, delayMs = UNDO_MS) {
+export function useUndoableDelete<T extends { id: string }>(
+  remove: (item: T) => void,
+  restore: (item: T) => void,
+  delayMs = UNDO_MS,
+) {
   const [pending, setPending] = useState<T | null>(null);
+  // Ref obok stanu: „Cofnij” czyta element bez efektów ubocznych w setState
+  // (React w trybie Strict może wywołać funkcję z setState dwa razy).
   const pendingRef = useRef<T | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
+  const fns = useRef({ remove, restore });
+  fns.current = { remove, restore };
 
-  const flush = useCallback(() => {
+  const clear = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    const item = pendingRef.current;
-    pendingRef.current = null;
-    setPending(null);
-    if (item) commitRef.current(item);
   }, []);
 
-  const remove = useCallback(
+  const removeWithUndo = useCallback(
     (item: T) => {
-      flush();
+      clear();
+      fns.current.remove(item);
       pendingRef.current = item;
       setPending(item);
-      timer.current = setTimeout(flush, delayMs);
+      timer.current = setTimeout(() => {
+        pendingRef.current = null;
+        setPending(null);
+      }, delayMs);
     },
-    [flush, delayMs],
+    [clear, delayMs],
   );
 
   const undo = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    clear();
+    const item = pendingRef.current;
     pendingRef.current = null;
     setPending(null);
-  }, []);
+    if (item) fns.current.restore(item);
+  }, [clear]);
 
-  // Wyjście z ekranu listy: zatwierdź usunięcie, zamiast je zgubić.
-  useEffect(() => flush, [flush]);
+  useEffect(() => clear, [clear]);
 
-  return { pending, remove, undo };
+  return { pending, remove: removeWithUndo, undo };
 }

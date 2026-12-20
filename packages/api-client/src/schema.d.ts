@@ -203,6 +203,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description Najczęściej kupowane na tej liście (najpierw liczba dodań, potem świeżość).
+         */
+        get: operations["suggestions_lists__list_id__suggestions_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Suggestions
+         * @description „Wyczyść podpowiedzi”: historia listy od zera (produkty na liście zostają).
+         */
+        delete: operations["clear_suggestions_lists__list_id__suggestions_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/clear-checked": {
         parameters: {
             query?: never;
@@ -233,12 +257,35 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Item */
+        /**
+         * Delete Item
+         * @description Do kosza: u wszystkich znika od razu, a przez TRASH_TTL można go przywrócić.
+         */
         delete: operations["delete_item_items__item_id__delete"];
         options?: never;
         head?: never;
         /** Update Item */
         patch: operations["update_item_items__item_id__patch"];
+        trace?: never;
+    };
+    "/items/{item_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Item
+         * @description „Cofnij”: produkt wraca u wszystkich, ze zdjęciem i wszystkimi danymi.
+         */
+        post: operations["restore_item_items__item_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/items/{item_id}/photo": {
@@ -319,7 +366,7 @@ export interface components {
              * @default inne
              * @enum {string}
              */
-            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
         };
         /** ItemOut */
         ItemOut: {
@@ -341,7 +388,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
             /** Photo */
             photo: string | null;
             /** Checked */
@@ -371,7 +418,7 @@ export interface components {
             /** Quantity */
             quantity?: string | null;
             /** Category */
-            category?: ("owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne") | null;
+            category?: ("owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne") | null;
             /** Checked */
             checked?: boolean | null;
         };
@@ -518,6 +565,25 @@ export interface components {
         ShareTokenOut: {
             /** Share Token */
             share_token: string;
+        };
+        /**
+         * SuggestionOut
+         * @description Produkt z historii listy: podpowiedź przy dodawaniu.
+         */
+        SuggestionOut: {
+            /** Name Key */
+            name_key: string;
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "zdrowie" | "zwierzeta" | "elektronika" | "inne";
+            /** Quantity */
+            quantity: string | null;
+            /** Uses */
+            uses: number;
         };
         /** TokenOut */
         TokenOut: {
@@ -1004,6 +1070,66 @@ export interface operations {
             };
         };
     };
+    suggestions_lists__list_id__suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_suggestions_lists__list_id__suggestions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     clear_checked_lists__list_id__clear_checked_post: {
         parameters: {
             query?: never;
@@ -1078,6 +1204,37 @@ export interface operations {
                 "application/json": components["schemas"]["ItemUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_item_items__item_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

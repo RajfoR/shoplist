@@ -14,6 +14,8 @@ export type ListEvent =
   | Envelope<"item.updated", Item>
   | Envelope<"item.deleted", { id: string }>
   | Envelope<"list.updated", ShoppingList>
+  // „Cofnij”: produkt wrócił z kosza (ze zdjęciem i wszystkimi danymi).
+  | Envelope<"item.restored", Item>
   // Właściciel wygenerował nowy link zaproszenia; stary przestał działać.
   | Envelope<"list.share_token", { share_token: string }>
   | Envelope<"list.deleted", { id: string }>

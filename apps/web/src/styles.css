@@ -905,6 +905,30 @@ p {
   color: var(--muted);
 }
 
+/* Szybkie usuwanie: tylko z myszą, pojawia się po najechaniu na wiersz albo przy fokusie
+   z klawiatury. Na dotyku go nie ma (łatwo trafić przypadkiem). */
+.item__quick-delete {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item__quick-delete {
+    display: grid;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .item:hover .item__quick-delete,
+  .item__quick-delete:focus-visible {
+    opacity: 1;
+  }
+
+  .item__quick-delete:hover {
+    color: var(--marker);
+  }
+}
+
 .item__edit {
   flex: none;
   opacity: 0.55;
@@ -1116,7 +1140,117 @@ p {
 
 .add-item__tools {
   display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+/* Podgląd rozpoznania („Pomidory · 2 kg”) i chipy „Często kupujesz” obok kategorii. */
+.add-item__preview {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  animation: chip-in 160ms ease-out both;
+}
+
+.add-item__preview--merge {
+  color: var(--pending);
+  background: color-mix(in srgb, var(--pending) 14%, transparent);
+}
+
+.add-item__preview-qty {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.suggestions {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Zanikanie przy prawej krawędzi: widać, że można przewinąć. */
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+/* Mysz (komputer): chipy zawijają się do drugiego wiersza, wszystkie widać od razu.
+   Telefon zostaje przy przesuwaniu palcem. */
+@media (hover: hover) and (pointer: fine) {
+  .page--list {
+    padding-bottom: calc(220px + env(safe-area-inset-bottom)); /* dwa wiersze chipów */
+  }
+
+  .add-item__tools {
+    align-items: flex-start;
+  }
+
+  .suggestions {
+    flex-wrap: wrap;
+    overflow: visible;
+    mask-image: none;
+  }
+}
+
+.suggestions::-webkit-scrollbar {
+  display: none;
+}
+
+.suggestions__label {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  animation: chip-in 160ms ease-out both;
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease;
+}
+
+.suggestion:hover {
+  border-color: var(--accent);
+}
+
+.suggestion:active {
+  transform: scale(0.95);
+}
+
+.suggestion__qty {
+  color: var(--muted);
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .add-item__row {
@@ -1140,11 +1274,6 @@ p {
 }
 
 /* Telefon: węższa ilość i okrągły „+”, żeby nazwa z aparatem zmieściła się w rzędzie. */
-.add-item .field--qty {
-  flex-basis: 4rem;
-  width: 4rem;
-}
-
 .add-item__submit {
   flex: none;
   width: 48px;
@@ -1163,11 +1292,6 @@ p {
 }
 
 @media (min-width: 640px) {
-  .add-item .field--qty {
-    flex-basis: 5.5rem;
-    width: 5.5rem;
-  }
-
   .add-item__submit {
     width: auto;
     padding: 0 20px;
@@ -1545,6 +1669,8 @@ p {
   .add-item__attach--photo,
   .skeleton,
   .item__thumb--loading,
+  .suggestion,
+  .add-item__preview,
   .empty-art,
   .login__logo,
   .connection__dot {

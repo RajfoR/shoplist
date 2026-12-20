@@ -1,7 +1,7 @@
 import type { Category, Item, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
 import { CategoryDot } from "./CategoryDot";
 import { EmptyArt } from "./EmptyArt";
-import { groupByCategory, useUndoableDelete, type ConnectionStatus, type Notice } from "@shoplist/core";
+import { groupByCategory, useUndoableDelete, type ConnectionStatus, type Notice, type Suggestion } from "@shoplist/core";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
@@ -45,6 +45,11 @@ export interface ListViewProps {
   initialShareOpen?: boolean;
   /** Dla Storybooka: arkusz osób otwarty od razu. */
   initialMembersOpen?: boolean;
+  /** „Cofnij” po usunięciu: przywraca produkt z kosza. */
+  onRestore?: (item: Item) => void;
+  /** Historia listy do podpowiedzi przy dodawaniu. */
+  suggestions?: Suggestion[];
+  onClearSuggestions?: () => void;
   /** Właściciel generuje nowy link zaproszenia (stary przestaje działać). */
   onResetShareLink?: () => void;
   /** Właściciel odbiera komuś dostęp. */
@@ -61,13 +66,19 @@ export function ListView(props: ListViewProps) {
   const [shareOpen, setShareOpen] = useState(props.initialShareOpen ?? false);
   const [membersOpen, setMembersOpen] = useState(props.initialMembersOpen ?? false);
   const [renaming, setRenaming] = useState(false);
-  // Usunięty produkt znika od razu, ale do serwera idzie dopiero po czasie na „Cofnij”.
-  const undo = useUndoableDelete<Item>((item) => props.onDelete(item.id));
-  const items = undo.pending ? list.items.filter((i) => i.id !== undo.pending?.id) : list.items;
+  // Usunięcie idzie do serwera od razu (u innych znika w tej samej chwili), a „Cofnij”
+  // przywraca produkt z kosza na serwerze.
+  const undo = useUndoableDelete<Item>(
+    (item) => props.onDelete(item.id),
+    (item) => props.onRestore?.(item),
+  );
+  const items = list.items;
 
   // Do kupienia na górze, pogrupowane według alejek w sklepie. Kupione zjeżdżają niżej.
   const toBuy = groupByCategory(items.filter((i) => !i.checked));
   const inCart = items.filter((i) => i.checked);
+  // Tego, co już czeka na liście, nie podpowiadamy w „Często kupujesz”.
+  const toBuyNames = items.filter((i) => !i.checked).map((i) => i.name);
   const isOwner = list.owner_id === currentUserId;
   // „Kto dodał” ma sens tylko na wspólnej liście, i tylko przy produktach innych osób:
   // własne kółko przy każdym produkcie byłoby szumem.
@@ -112,6 +123,7 @@ export function ListView(props: ListViewProps) {
           <ListMenu
             isOwner={isOwner}
             onRename={() => setRenaming(true)}
+            onClearSuggestions={props.suggestions?.length ? props.onClearSuggestions : undefined}
             onDeleteList={() => {
               if (window.confirm(`Usunąć listę „${list.name}” u wszystkich osób?`)) props.onDeleteList();
             }}
@@ -187,13 +199,22 @@ export function ListView(props: ListViewProps) {
         {undo.pending && (
           <div className="toast" role="status">
             <span className="toast__text">Usunięto: {undo.pending.name}</span>
-            <button type="button" className="text-button toast__action" onClick={undo.undo}>
-              Cofnij
-            </button>
+            {props.onRestore && (
+              <button type="button" className="text-button toast__action" onClick={undo.undo}>
+                Cofnij
+              </button>
+            )}
           </div>
         )}
         {/* Bez photoUrl zdjęcia są wyłączone (np. w części stories), więc nie ma też aparatu. */}
-        <AddItemForm onAdd={props.onAdd} allowPhoto={Boolean(props.photoUrl)} />
+        <AddItemForm
+          onAdd={props.onAdd}
+          allowPhoto={Boolean(props.photoUrl)}
+          suggestions={props.suggestions}
+          onList={toBuyNames}
+          items={items}
+          onMerge={(id, quantity) => props.onUpdate(id, { quantity })}
+        />
       </div>
 
       <LiveToasts notices={notices} onDismiss={onDismissNotice} />

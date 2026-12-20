@@ -105,7 +105,7 @@ def test_category_on_create_and_update(client, alice, bob, shared_list):
 def test_unknown_category_is_rejected(client, alice, shared_list):
     list_id = shared_list["id"]
     res = client.post(
-        f"/lists/{list_id}/items", json={"name": "x", "category": "elektronika"}, headers=h(alice)
+        f"/lists/{list_id}/items", json={"name": "x", "category": "samochody"}, headers=h(alice)
     )
     assert res.status_code == 422
 
