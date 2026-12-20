@@ -12,6 +12,7 @@ from app.db import get_session
 from app.models import Item, ListMember, ShoppingList, User, utcnow
 from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
+from app.routers.ws import CLOSE_NOT_FOUND
 from app.schemas import (
     ClearedOut,
     ItemCreate,
@@ -138,6 +139,32 @@ async def delete_list(
     await session.delete(shopping_list)
     await session.commit()
     await manager.publish(list_id, "list.deleted", {"id": str(list_id)}, user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/lists/{list_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    list_id: uuid.UUID,
+    member_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Właściciel odbiera komuś dostęp do listy."""
+    shopping_list = await get_list_for_member(session, list_id, user.id)
+    if shopping_list.owner_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can remove members")
+    if member_id == user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The owner cannot remove themselves")
+    membership = await session.get(ListMember, (list_id, member_id))
+    if membership is None:
+        raise not_found()
+    await session.delete(membership)
+    await touch_list(session, list_id)
+    await session.commit()
+    # Najpierw event (wszyscy, także usuwany, widzą zmianę), potem rozłączenie jego
+    # WebSocketów. Kolejne zapytania tej osoby dostaną 404, bo dostęp = członkostwo.
+    await manager.publish(list_id, "member.removed", {"user_id": str(member_id)}, user.id)
+    await manager.kick(list_id, member_id, CLOSE_NOT_FOUND)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -46,9 +46,9 @@ export function InviteSheet({ visible, listName, url, onClose }: InviteSheetProp
           <Pressable
             onPress={share}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.button, { backgroundColor: c.ink, opacity: pressed ? 0.85 : 1 }]}
+            style={({ pressed }) => [styles.button, { backgroundColor: c.accent, opacity: pressed ? 0.85 : 1 }]}
           >
-            <Text style={[styles.buttonText, { color: c.paper }]}>Udostępnij link</Text>
+            <Text style={[styles.buttonText, { color: c.accentInk }]}>Udostępnij link</Text>
           </Pressable>
           <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
             <Text style={[styles.close, { color: c.muted }]}>Zamknij</Text>
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 21, alignSelf: "flex-start" },
   qr: { padding: 14, backgroundColor: "#ffffff", borderRadius: 14 },
   url: { fontSize: 13, textAlign: "center" },
-  button: { alignSelf: "stretch", minHeight: 50, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  button: { alignSelf: "stretch", minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
   close: { fontSize: 15, fontWeight: "600", paddingVertical: 4 },
 });

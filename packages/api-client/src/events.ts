@@ -16,6 +16,8 @@ export type ListEvent =
   | Envelope<"list.updated", ShoppingList>
   | Envelope<"list.deleted", { id: string }>
   | Envelope<"member.joined", User>
+  // Właściciel odebrał tej osobie dostęp (serwer zaraz zamknie jej połączenie kodem 4404).
+  | Envelope<"member.removed", { user_id: string }>
   // Obecność: kto ma teraz otwartą listę (tylko w pamięci serwera, nie w bazie).
   | Envelope<"presence.joined", User>
   | Envelope<"presence.left", User>

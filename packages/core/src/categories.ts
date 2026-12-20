@@ -5,7 +5,8 @@ import type { Category, Item } from "@shoplist/api-client";
 export interface CategoryInfo {
   id: Category;
   label: string;
-  emoji: string;
+  /** Kolor „zakładki alejki”: ten sam na webie i w mobilce, czytelny w jasnym i ciemnym trybie. */
+  color: string;
 }
 
 /**
@@ -14,16 +15,16 @@ export interface CategoryInfo {
  * alejka po alejce. Identyfikatory muszą się zgadzać z backendem (app/categories.py).
  */
 export const CATEGORIES: readonly CategoryInfo[] = [
-  { id: "owoce_warzywa", label: "Owoce i warzywa", emoji: "🥕" },
-  { id: "pieczywo", label: "Pieczywo", emoji: "🍞" },
-  { id: "nabial", label: "Nabiał i jajka", emoji: "🥛" },
-  { id: "mieso_ryby", label: "Mięso i ryby", emoji: "🍗" },
-  { id: "spizarnia", label: "Spiżarnia", emoji: "🥫" },
-  { id: "mrozonki", label: "Mrożonki", emoji: "🧊" },
-  { id: "napoje", label: "Napoje", emoji: "🥤" },
-  { id: "slodycze", label: "Słodycze i przekąski", emoji: "🍫" },
-  { id: "chemia", label: "Chemia i dom", emoji: "🧴" },
-  { id: "inne", label: "Inne", emoji: "📦" },
+  { id: "owoce_warzywa", label: "Owoce i warzywa", color: "#3f9d5b" },
+  { id: "pieczywo", label: "Pieczywo", color: "#c98a2e" },
+  { id: "nabial", label: "Nabiał i jajka", color: "#4d8fd6" },
+  { id: "mieso_ryby", label: "Mięso i ryby", color: "#c4566e" },
+  { id: "spizarnia", label: "Spiżarnia", color: "#9a7048" },
+  { id: "mrozonki", label: "Mrożonki", color: "#2fa9bd" },
+  { id: "napoje", label: "Napoje", color: "#6d6fd8" },
+  { id: "slodycze", label: "Słodycze i przekąski", color: "#c25fae" },
+  { id: "chemia", label: "Chemia i dom", color: "#2f9e8f" },
+  { id: "inne", label: "Inne", color: "#8a958f" },
 ];
 
 export const DEFAULT_CATEGORY: Category = "inne";

@@ -44,9 +44,9 @@ export function ScannerCamera({ barcodeTypes, hint, purpose, onScanned, paused }
           <Pressable
             onPress={() => void requestPermission()}
             accessibilityRole="button"
-            style={[styles.button, { backgroundColor: c.ink }]}
+            style={[styles.button, { backgroundColor: c.accent }]}
           >
-            <Text style={[styles.buttonText, { color: c.paper }]}>Zezwól na aparat</Text>
+            <Text style={[styles.buttonText, { color: c.accentInk }]}>Zezwól na aparat</Text>
           </Pressable>
         )}
       </View>
@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 18, fontWeight: "700", textAlign: "center" },
   body: { fontSize: 15, textAlign: "center", lineHeight: 21 },
-  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
 });

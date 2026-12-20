@@ -143,6 +143,26 @@ export interface paths {
         patch: operations["rename_list_lists__list_id__patch"];
         trace?: never;
     };
+    "/lists/{list_id}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description Właściciel odbiera komuś dostęp do listy.
+         */
+        delete: operations["remove_member_lists__list_id__members__member_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/items": {
         parameters: {
             query?: never;
@@ -239,7 +259,10 @@ export interface components {
     schemas: {
         /** Body_upload_photo_items__item_id__photo_put */
         Body_upload_photo_items__item_id__photo_put: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /**
@@ -811,6 +834,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ListOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_lists__list_id__members__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

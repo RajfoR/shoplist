@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Logo } from "./Logo";
 
 export type LoginMode = "guest" | "login" | "register";
 
@@ -60,11 +61,7 @@ export function LoginView(props: LoginViewProps) {
 
   return (
     <main className="login">
-      <div className="login__sheet" aria-hidden>
-        <span className="login__demo login__demo--done">mleko</span>
-        <span className="login__demo">chleb</span>
-        <span className="login__demo">pomidory</span>
-      </div>
+      <Logo className="login__logo" />
       <h1 className="login__title">Shoplist</h1>
       <p className="login__lead">
         {joining

@@ -17,10 +17,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddItemForm } from "../components/AddItemForm";
+import { CategoryDot } from "../components/CategoryPicker";
 import { InviteSheet } from "../components/InviteSheet";
+import { MembersSheet } from "../components/MembersSheet";
 import { LiveToasts } from "../components/LiveToasts";
 import { Members } from "../components/Members";
 import { ItemRow } from "../components/ItemRow";
+import { EmptyArt, type EmptyArtKind } from "../components/EmptyArt";
 import { ProductScanner } from "../components/ProductScanner";
 import { joinUrl } from "../config";
 import { describeError } from "../errors";
@@ -55,6 +58,7 @@ export function ListScreen({ route, navigation }: Props) {
     updateItem,
     deleteItem,
     deleteList,
+    removeMember,
     setPhoto,
     removePhoto,
     clearChecked,
@@ -62,6 +66,7 @@ export function ListScreen({ route, navigation }: Props) {
   } = useList(listId);
 
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   // Nagłówek: tytuł nadąża za zmianą nazwy (także zrobioną przez kogoś innego),
@@ -139,10 +144,11 @@ export function ListScreen({ route, navigation }: Props) {
   const sections = [
     ...toBuy.map(({ category, items }) => ({
       key: category.id,
-      title: `${category.emoji} ${category.label}`,
+      title: category.label,
+      color: category.color as string | undefined,
       data: items,
     })),
-    ...(inCart.length > 0 ? [{ key: "inCart", title: `W koszyku: ${inCart.length}`, data: inCart }] : []),
+    ...(inCart.length > 0 ? [{ key: "inCart", title: `W koszyku: ${inCart.length}`, color: undefined, data: inCart }] : []),
   ];
 
   const isOwner = list.owner_id === user.id;
@@ -181,10 +187,16 @@ export function ListScreen({ route, navigation }: Props) {
           <>
             <View style={styles.meta}>
               <LiveBadge status={connection} colors={c} />
-              <Members members={list.members} online={online} currentUserId={user.id} />
+              <Members
+                members={list.members}
+                online={online}
+                currentUserId={user.id}
+                onPress={() => setMembersOpen(true)}
+              />
             </View>
+            {list.items.length > 0 && <Progress done={inCart.length} total={list.items.length} colors={c} />}
             {toBuy.length === 0 && inCart.length > 0 && (
-              <EmptyCard colors={c} icon="🎉" title="Wszystko kupione!">
+              <EmptyCard colors={c} art="done" title="Wszystko kupione!">
                 Możesz wyczyścić koszyk albo dopisać coś jeszcze.
               </EmptyCard>
             )}
@@ -192,7 +204,10 @@ export function ListScreen({ route, navigation }: Props) {
         }
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionRow}>
-            <Text style={[styles.sectionTitle, { color: c.muted }]}>{section.title}</Text>
+            <View style={styles.sectionLabel}>
+              {section.color && <CategoryDot color={section.color} />}
+              <Text style={[styles.sectionTitle, { color: c.muted }]}>{section.title}</Text>
+            </View>
             {section.key === "inCart" && (
               <Pressable onPress={confirmClear} hitSlop={8} accessibilityRole="button">
                 <Text style={[styles.clear, { color: c.muted }]}>Wyczyść kupione</Text>
@@ -226,7 +241,7 @@ export function ListScreen({ route, navigation }: Props) {
           </View>
         )}
         ListEmptyComponent={
-          <EmptyCard colors={c} icon="🛒" title="Lista jest pusta">
+          <EmptyCard colors={c} art="empty" title="Lista jest pusta">
             Wpisz pierwszą rzecz w polu na dole ekranu, zeskanuj kod produktu albo zaproś znajomych.
           </EmptyCard>
         }
@@ -266,6 +281,15 @@ export function ListScreen({ route, navigation }: Props) {
       {/* Na końcu, żeby rysowały się nad listą. */}
       <LiveToasts notices={notices} onDismiss={dismissNotice} />
 
+      <MembersSheet
+        visible={membersOpen}
+        members={list.members}
+        online={online}
+        ownerId={list.owner_id}
+        currentUserId={user.id}
+        onRemove={(id) => void removeMember(id)}
+        onClose={() => setMembersOpen(false)}
+      />
       <InviteSheet
         visible={inviteOpen}
         listName={list.name}
@@ -290,20 +314,39 @@ function photoFile(uri: string): File {
   return new File(uri);
 }
 
-/** Pusty stan w karcie: ten sam układ co na webie (ikona, pogrubiony tytuł, podpowiedź). */
+/** Pusty stan w karcie: ten sam układ co na webie (ilustracja, pogrubiony tytuł, podpowiedź). */
 interface EmptyCardProps {
   colors: Colors;
-  icon: string;
+  art: EmptyArtKind;
   title: string;
   children: string;
 }
 
-function EmptyCard({ colors: c, icon, title, children }: EmptyCardProps) {
+function EmptyCard({ colors: c, art, title, children }: EmptyCardProps) {
   return (
     <View style={[styles.emptyCard, { backgroundColor: c.paper }]}>
-      <Text style={styles.emptyIcon}>{icon}</Text>
+      <EmptyArt kind={art} colors={c} />
       <Text style={[styles.emptyTitle, { color: c.ink }]}>{title}</Text>
       <Text style={[styles.emptyBody, { color: c.muted }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** Pasek postępu zakupów: „3 z 5 kupione” (jak na webie). */
+function Progress({ done, total, colors: c }: { done: number; total: number; colors: Colors }) {
+  return (
+    <View
+      style={styles.progress}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Postęp zakupów"
+      accessibilityValue={{ min: 0, max: total, now: done }}
+    >
+      <View style={[styles.progressTrack, { backgroundColor: c.grid }]}>
+        <View style={[styles.progressFill, { backgroundColor: c.accent, width: `${(done / total) * 100}%` }]} />
+      </View>
+      <Text style={[styles.progressText, { color: c.muted }]}>
+        {done} z {total} kupione
+      </Text>
     </View>
   );
 }
@@ -344,8 +387,8 @@ function StatusView({ colors: c, title, body, action, onBack }: StatusViewProps)
       <Text style={[styles.statusTitle, { color: c.ink }]}>{title}</Text>
       {body && <Text style={[styles.statusBody, { color: c.muted }]}>{body}</Text>}
       {action && (
-        <Pressable onPress={action.onPress} style={[styles.addButton, { backgroundColor: c.ink }]}>
-          <Text style={[styles.addButtonText, { color: c.paper }]}>{action.label}</Text>
+        <Pressable onPress={action.onPress} style={[styles.addButton, { backgroundColor: c.accent }]}>
+          <Text style={[styles.addButtonText, { color: c.accentInk }]}>{action.label}</Text>
         </Pressable>
       )}
       <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button">
@@ -356,6 +399,10 @@ function StatusView({ colors: c, title, body, action, onBack }: StatusViewProps)
 }
 
 const styles = StyleSheet.create({
+  progress: { gap: 6, paddingHorizontal: 16, paddingBottom: 6 },
+  progressTrack: { height: 6, borderRadius: 3, overflow: "hidden" },
+  progressFill: { height: "100%", borderRadius: 3 },
+  progressText: { fontSize: 13, fontWeight: "500" },
   flex: { flex: 1 },
   headerButton: { fontSize: 16, fontWeight: "700" },
   listContent: { paddingBottom: 24 },
@@ -381,7 +428,8 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   clear: { fontSize: 14, fontWeight: "700" },
-  sectionTitle: { fontSize: 14, fontWeight: "700" },
+  sectionLabel: { flexDirection: "row", alignItems: "center", gap: 8 },
+  sectionTitle: { fontSize: 12, fontWeight: "600", letterSpacing: 0.7, textTransform: "uppercase" },
   card: { marginHorizontal: 12, overflow: "hidden" },
   cardTop: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   cardBottom: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
@@ -393,7 +441,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 18,
   },
-  emptyIcon: { fontSize: 36, marginBottom: 4 },
   emptyTitle: { fontSize: 17, fontWeight: "700", textAlign: "center" },
   emptyBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   footer: { alignItems: "center", gap: 18, paddingTop: 20 },
@@ -405,7 +452,7 @@ const styles = StyleSheet.create({
   addButton: {
     minHeight: 48,
     paddingHorizontal: 18,
-    borderRadius: 999,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },

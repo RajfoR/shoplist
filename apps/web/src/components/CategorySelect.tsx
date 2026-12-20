@@ -1,10 +1,12 @@
 import type { Category } from "@shoplist/api-client";
 import { CATEGORIES, categoryInfo } from "@shoplist/core";
 
+import { CategoryDot } from "./CategoryDot";
+
 export interface CategorySelectProps {
   value: Category;
   onChange: (category: Category) => void;
-  /** pill: mała pigułka z emoji i nazwą (formularz dodawania), full: pole formularza (edycja). */
+  /** pill: mała pigułka z kolorem alejki i nazwą (formularz dodawania), full: pole formularza (edycja). */
   variant?: "pill" | "full";
   disabled?: boolean;
 }
@@ -25,7 +27,7 @@ export function CategorySelect({ value, onChange, variant = "full", disabled }: 
     >
       {CATEGORIES.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.emoji} {c.label}
+          {c.label}
         </option>
       ))}
     </select>
@@ -33,11 +35,11 @@ export function CategorySelect({ value, onChange, variant = "full", disabled }: 
 
   if (variant === "full") return select;
 
-  // Pigułka: widać emoji i nazwę, a przezroczysty <select> leży na wierzchu,
+  // Pigułka: widać kolor alejki i nazwę, a przezroczysty <select> leży na wierzchu,
   // więc dotknięcie otwiera normalny, systemowy wybierak z pełną listą.
   return (
     <span className="category-pill">
-      <span aria-hidden>{info.emoji}</span>
+      <CategoryDot color={info.color} />
       <span className="category-pill__label" aria-hidden>
         {info.label}
       </span>

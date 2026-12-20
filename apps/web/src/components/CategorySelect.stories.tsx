@@ -19,10 +19,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** W formularzu dodawania: samo emoji, dotknięcie otwiera systemowy wybierak. */
+/** W formularzu dodawania: kolor alejki i nazwa, dotknięcie otwiera systemowy wybierak. */
 export const Pigulka: Story = { name: "Pigułka (formularz dodawania)", args: { variant: "pill" } };
 
-/** W edycji produktu: emoji i nazwa. */
+/** W edycji produktu: nazwa kategorii. */
 export const Pelny: Story = { name: "Pełny (edycja produktu)", args: { variant: "full" } };
 
 export const Wylaczony: Story = { name: "Wyłączony", args: { variant: "pill", disabled: true } };

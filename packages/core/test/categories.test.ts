@@ -46,8 +46,10 @@ describe("groupByCategory", () => {
   });
 });
 
-test("każda kategoria ma polską nazwę i emoji; „Inne” na końcu", () => {
+test("każda kategoria ma polską nazwę i własny kolor; „Inne” na końcu", () => {
   expect(CATEGORIES).toHaveLength(10);
+  expect(new Set(CATEGORIES.map((c) => c.color)).size).toBe(CATEGORIES.length);
+  for (const c of CATEGORIES) expect(c.color).toMatch(/^#[0-9a-f]{6}$/);
   expect(CATEGORIES.at(-1)!.id).toBe("inne");
   expect(categoryInfo("nabial").label).toBe("Nabiał i jajka");
 });

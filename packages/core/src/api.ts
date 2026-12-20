@@ -95,6 +95,8 @@ export function createApi(opts: ApiOptions) {
     renameList: (listId: string, name: string) =>
       request<ShoppingList>("PATCH", `/lists/${id(listId)}`, { name }),
     deleteList: (listId: string) => request<void>("DELETE", `/lists/${id(listId)}`),
+    removeMember: (listId: string, userId: string) =>
+      request<void>("DELETE", `/lists/${id(listId)}/members/${id(userId)}`),
     joinList: (share_token: string) => request<ListDetail>("POST", "/lists/join", { share_token }),
     addItem: (listId: string, body: ItemCreate) =>
       request<Item>("POST", `/lists/${id(listId)}/items`, body),

@@ -12,9 +12,11 @@ export interface MembersProps {
    */
   online?: User[];
   max?: number;
+  /** Gdy podane, awatary są przyciskiem otwierającym listę osób. */
+  onOpen?: () => void;
 }
 
-export function Members({ members, currentUserId, online = [], max = 5 }: MembersProps) {
+export function Members({ members, currentUserId, online = [], max = 5, onOpen }: MembersProps) {
   // Kolejność i stan obecności liczy core (to samo w mobilce).
   const { people, known, onlineCount } = presenceRoster(members, online);
   const shown = people.slice(0, max);
@@ -22,8 +24,12 @@ export function Members({ members, currentUserId, online = [], max = 5 }: Member
   const label = (u: User) => (u.id === currentUserId ? `${u.display_name} (ty)` : u.display_name);
   const onlineNames = people.filter((p) => p.online).map((p) => label(p.user));
 
+  const Root = onOpen ? "button" : "div";
   return (
-    <div className="members">
+    <Root
+      className={onOpen ? "members members--button" : "members"}
+      {...(onOpen ? { type: "button" as const, onClick: onOpen, "aria-haspopup": "dialog" as const } : {})}
+    >
       {known && (
         <span className="members__count">
           Online: {onlineCount}
@@ -47,6 +53,6 @@ export function Members({ members, currentUserId, online = [], max = 5 }: Member
         ))}
         {hidden > 0 && <span className="avatar avatar--more">+{hidden}</span>}
       </div>
-    </div>
+    </Root>
   );
 }

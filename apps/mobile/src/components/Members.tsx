@@ -1,6 +1,6 @@
 import type { User } from "@shoplist/api-client";
 import { presenceRoster } from "@shoplist/core";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "../theme";
 import { Avatar } from "./Avatar";
@@ -10,10 +10,12 @@ export interface MembersProps {
   online: User[];
   currentUserId: string;
   max?: number;
+  /** Dotknięcie otwiera listę osób. */
+  onPress?: () => void;
 }
 
 /** Kto jest na liście i kto ma ją teraz otwartą. Logika (kolejność, stan) z core, jak na webie. */
-export function Members({ members, online, currentUserId, max = 4 }: MembersProps) {
+export function Members({ members, online, currentUserId, max = 4, onPress }: MembersProps) {
   const c = useColors();
   const { people, known, onlineCount } = presenceRoster(members, online);
   const shown = people.slice(0, max);
@@ -22,9 +24,12 @@ export function Members({ members, online, currentUserId, max = 4 }: MembersProp
   const onlineNames = people.filter((p) => p.online).map((p) => label(p.user));
 
   return (
-    <View
-      style={styles.row}
-      accessible
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityHint={onPress ? "Pokazuje osoby na liście" : undefined}
       accessibilityLabel={
         known ? `Online: ${onlineNames.join(", ")}` : `Na liście: ${people.map((p) => label(p.user)).join(", ")}`
       }
@@ -50,7 +55,7 @@ export function Members({ members, online, currentUserId, max = 4 }: MembersProp
           </View>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { ShoppingList } from "@shoplist/api-client";
+import { EmptyArt } from "./EmptyArt";
 import { relativeTime } from "@shoplist/core";
 import { useState, type FormEvent } from "react";
 
@@ -99,9 +100,7 @@ export function ListsView(props: ListsViewProps) {
         <ListsSkeleton />
       ) : lists.length === 0 ? (
         <div className="empty-card">
-          <span className="empty-card__icon" aria-hidden>
-            📝
-          </span>
+          <EmptyArt kind="lists" />
           <p className="empty-card__title">Nie masz jeszcze żadnej listy</p>
           <p className="muted">Utwórz pierwszą powyżej albo otwórz link czy kod QR, który dostałeś od znajomego.</p>
         </div>
@@ -110,6 +109,9 @@ export function ListsView(props: ListsViewProps) {
           {lists.map((list) => (
             <li key={list.id}>
               <Link className="lists__row" to={paths.list(list.id)}>
+                <span className="lists__icon" aria-hidden>
+                  {list.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
                 <span className="lists__text">
                   <span className="lists__name">{list.name}</span>
                   <span className="lists__meta">zmieniona {relativeTime(list.updated_at, now)}</span>

@@ -67,6 +67,7 @@ export function ListScreen({ listId }: { listId: string }) {
       onDelete={(id) => void list.deleteItem(id)}
       onRename={(name) => void list.renameList(name)}
       onDeleteList={() => void list.deleteList()}
+      onRemoveMember={(id) => void list.removeMember(id)}
       photoUrl={list.photoUrl}
       onPhoto={(id, file) => void list.setPhoto(id, file)}
       uploading={list.uploading}

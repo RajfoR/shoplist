@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, color: "#fff", fontSize: 18, fontWeight: "700" },
   close: { color: "#fff", fontSize: 16, fontWeight: "600" },
   body: { color: "#fff", fontSize: 16, textAlign: "center", lineHeight: 22 },
-  permissionButton: { minHeight: 48, paddingHorizontal: 20, borderRadius: 999, justifyContent: "center" },
+  permissionButton: { minHeight: 48, paddingHorizontal: 20, borderRadius: 14, justifyContent: "center" },
   permissionText: { fontSize: 16, fontWeight: "700" },
   controls: { alignItems: "center", paddingTop: 16 },
   // Duży okrągły spust migawki, jak w systemowym aparacie: od razu wiadomo, co nacisnąć.

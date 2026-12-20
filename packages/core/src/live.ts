@@ -72,6 +72,10 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
   switch (event.type) {
     case "member.joined":
       return { actor: event.data, text: `${event.data.display_name} dołącza do listy` };
+    case "member.removed": {
+      const removed = list.members.find((m) => m.id === event.data.user_id);
+      return removed ? notice(`usuwa z listy: ${removed.display_name}`) : null;
+    }
     case "item.created":
       return notice(`dodaje „${event.data.name}”`);
     case "item.updated": {

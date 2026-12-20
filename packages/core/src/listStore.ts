@@ -361,6 +361,23 @@ export class ListStore {
     }
   };
 
+  /**
+   * Właściciel odbiera komuś dostęp. Optymistycznie: osoba znika od razu,
+   * a przy błędzie serwera wraca na swoje miejsce.
+   */
+  removeMember = async (userId: string): Promise<boolean> => {
+    const before = this.state.list?.members;
+    this.updateList((l) => ({ ...l, members: l.members.filter((m) => m.id !== userId) }));
+    try {
+      await this.deps.api.removeMember(this.deps.listId, userId);
+      return true;
+    } catch (err) {
+      if (before) this.updateList((l) => ({ ...l, members: before }));
+      this.fail(err);
+      return false;
+    }
+  };
+
   /** Nieoptymistyczne: operacja nieodwracalna, a nie-właściciel dostaje 403. */
   deleteList = async (): Promise<boolean> => {
     try {

@@ -256,6 +256,26 @@ describe("ListStore — edycja i usuwanie", () => {
     expect(store.getState().list!.name).toBe("Biedronka");
   });
 
+  test("removeMember: osoba znika od razu, błąd serwera ją przywraca", async () => {
+    const { store, api } = await started();
+    const ania = { id: "user-other", display_name: "Ania", is_guest: true };
+    const me = store.getState().list!.members[0]!;
+    store["set"]({ list: { ...store.getState().list!, members: [me, ania] } });
+
+    api.removeMember.mockResolvedValue(undefined);
+    await expect(store.removeMember(ania.id)).resolves.toBe(true);
+    expect(store.getState().list!.members).toEqual([me]);
+    expect(api.removeMember).toHaveBeenCalledWith(store.getState().list!.id, ania.id);
+
+    // Po błędzie store i tak dociąga stan z serwera; tam Ania nadal jest członkiem.
+    const withAnia = { ...store.getState().list!, members: [me, ania] };
+    store["set"]({ list: withAnia });
+    api.getList.mockResolvedValue(withAnia);
+    api.removeMember.mockRejectedValue(new ApiError(403, null));
+    await expect(store.removeMember(ania.id)).resolves.toBe(false);
+    expect(store.getState().list!.members).toEqual([me, ania]);
+  });
+
   test("deleteList: 403 dla nie-właściciela zostawia listę", async () => {
     const { store, api } = await started();
     api.deleteList.mockRejectedValue(new ApiError(403, null));
@@ -267,6 +287,13 @@ describe("ListStore — edycja i usuwanie", () => {
 describe("ListStore — obecność i powiadomienia", () => {
   const ania = { id: "user-other", display_name: "Ania", is_guest: true };
   const me = { id: ME, display_name: "Ja", is_guest: true };
+
+  test("member.removed z WebSocketa usuwa osobę z członków", async () => {
+    const { store, socket } = await started();
+    store["set"]({ list: { ...store.getState().list!, members: [me, ania] } });
+    socket.current.onEvent(event("member.removed", { user_id: ania.id }, ME));
+    expect(store.getState().list!.members).toEqual([me]);
+  });
 
   test("ready podaje, kto jest online, a presence.* to aktualizuje", async () => {
     const { store, socket } = await started();

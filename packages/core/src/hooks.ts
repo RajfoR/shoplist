@@ -98,6 +98,7 @@ export interface UseListResult extends ListState {
   deleteItem: ListStore["deleteItem"];
   renameList: ListStore["renameList"];
   deleteList: ListStore["deleteList"];
+  removeMember: ListStore["removeMember"];
   clearError: ListStore["clearError"];
   dismissNotice: ListStore["dismissNotice"];
   resync: ListStore["resync"];
@@ -142,6 +143,7 @@ export function useList(listId: string): UseListResult {
     deleteItem: store.deleteItem,
     renameList: store.renameList,
     deleteList: store.deleteList,
+    removeMember: store.removeMember,
     clearError: store.clearError,
     dismissNotice: store.dismissNotice,
     resync: store.resync,

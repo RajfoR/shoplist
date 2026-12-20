@@ -232,10 +232,10 @@ function PrimaryButton(props: { colors: Colors; label: string; onPress: () => vo
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.primary,
-        { backgroundColor: c.ink, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
+        { backgroundColor: c.accent, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 },
       ]}
     >
-      <Text style={[styles.primaryText, { color: c.paper }]}>{label}</Text>
+      <Text style={[styles.primaryText, { color: c.accentInk }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -253,13 +253,13 @@ const styles = StyleSheet.create({
   done: { fontSize: 16, fontWeight: "700" },
   content: { padding: 16, gap: 16 },
   added: { fontWeight: "700" },
-  card: { borderWidth: 1.5, borderRadius: 16, padding: 16, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   cardTitle: { fontSize: 17, fontWeight: "700" },
   productName: { fontSize: 20, fontWeight: "700" },
-  input: { minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
   actions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
   link: { fontSize: 16, fontWeight: "600" },
-  primary: { minHeight: 48, paddingHorizontal: 20, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  primary: { minHeight: 48, paddingHorizontal: 20, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   primaryText: { fontSize: 16, fontWeight: "700" },
 });

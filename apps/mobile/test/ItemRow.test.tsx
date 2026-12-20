@@ -141,8 +141,8 @@ test("w edycji jest przycisk zdjęcia, gdy można je dodać", async () => {
     </SafeAreaProvider>,
   );
   await user.longPress(screen.getByRole("checkbox"));
-  expect(screen.getByRole("button", { name: "📷 Zrób zdjęcie" })).toBeOnTheScreen();
-  expect(screen.getByRole("button", { name: "🖼️ Z galerii" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Zrób zdjęcie" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Z galerii" })).toBeOnTheScreen();
 });
 
 test("zdjęcie z galerii w edycji trafia do onPhoto", async () => {
@@ -158,6 +158,6 @@ test("zdjęcie z galerii w edycji trafia do onPhoto", async () => {
     </SafeAreaProvider>,
   );
   await user.longPress(screen.getByRole("checkbox"));
-  await user.press(screen.getByRole("button", { name: "🖼️ Z galerii" }));
+  await user.press(screen.getByRole("button", { name: "Z galerii" }));
   expect(onPhoto).toHaveBeenCalledWith("item-1", "file:///gallery/mleko.jpg");
 });

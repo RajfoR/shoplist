@@ -5,6 +5,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 
 import type { Colors } from "../theme";
 import { CategoryPicker } from "./CategoryPicker";
+import { CameraIcon } from "./Icons";
 import { usePhotoPicker } from "./usePhotoPicker";
 
 /**
@@ -112,7 +113,7 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
               accessibilityLabel="Dołącz zdjęcie"
               style={({ pressed }) => [styles.attach, { opacity: pressed ? 0.5 : 1 }]}
             >
-              <Text style={styles.attachIcon}>📷</Text>
+              <CameraIcon color={c.muted} size={22} />
             </Pressable>
           )}
         </View>
@@ -134,11 +135,11 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
           style={({ pressed }) => [
             styles.addButton,
             styles.addSquare,
-            { backgroundColor: c.ink, opacity: !name.trim() ? 0.45 : pressed ? 0.85 : 1 },
+            { backgroundColor: c.accent, opacity: !name.trim() ? 0.45 : pressed ? 0.85 : 1 },
           ]}
         >
           {/* Okrągły „+”, tak samo jak na webie na telefonie. */}
-          <Text style={[styles.plus, { color: c.paper }]}>+</Text>
+          <Text style={[styles.plus, { color: c.accentInk }]}>+</Text>
         </Pressable>
       </View>
 
@@ -170,12 +171,12 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 36,
     paddingHorizontal: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 999,
   },
   scanText: { fontSize: 14, fontWeight: "600" },
   glyph: { flexDirection: "row", alignItems: "center", gap: 1 },
-  field: { minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  field: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
   qty: { width: 64 },
   nameWithCamera: { flex: 1, minWidth: 0, paddingRight: 44 },
   // Aparat albo miniatura dołączonego zdjęcia, przyklejone do prawej krawędzi pola nazwy.
@@ -188,7 +189,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  attachIcon: { fontSize: 20 },
   attachThumb: { width: 34, height: 34, borderRadius: 8 },
   attachX: {
     position: "absolute",
@@ -203,10 +203,10 @@ const styles = StyleSheet.create({
   addButton: {
     minHeight: 48,
     paddingHorizontal: 18,
-    borderRadius: 999,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },
-  addSquare: { width: 48, paddingHorizontal: 0 },
+  addSquare: { width: 48, paddingHorizontal: 0, borderRadius: 24 },
   plus: { fontSize: 28, fontWeight: "500", lineHeight: 30 },
 });

@@ -1,10 +1,11 @@
 import type { Item, ItemUpdate, User } from "@shoplist/api-client";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useColors, type Colors } from "../theme";
 import { Avatar } from "./Avatar";
 import { CategoryPicker } from "./CategoryPicker";
+import { CameraIcon, CheckIcon, GalleryIcon } from "./Icons";
 import { PhotoViewer } from "./PhotoViewer";
 import { usePhotoPicker } from "./usePhotoPicker";
 
@@ -82,18 +83,19 @@ export function ItemRow(props: ItemRowProps) {
           style={[
             styles.box,
             item.checked
-              ? { backgroundColor: c.marker, borderColor: c.marker }
-              : { backgroundColor: c.paper, borderColor: c.muted },
+              ? { backgroundColor: c.accent, borderColor: c.accent }
+              : { backgroundColor: c.paper, borderColor: c.checkbox },
           ]}
         >
-          {item.checked && <Text style={styles.tick}>✓</Text>}
+          {item.checked && <CheckIcon color={c.accentInk} size={15} />}
         </View>
 
         <View style={styles.textWrap}>
           <View style={styles.text}>
-            <Text style={[styles.name, { color: item.checked ? c.muted : c.ink }]}>{item.name}</Text>
+            <Text style={[styles.name, item.checked && styles.nameDone, { color: item.checked ? c.muted : c.ink }]}>
+              {item.name}
+            </Text>
             {item.quantity ? <Text style={[styles.qty, { color: c.muted }]}>{item.quantity}</Text> : null}
-            <Strike checked={item.checked} color={c.marker} />
           </View>
         </View>
       </Pressable>
@@ -137,25 +139,6 @@ export function ItemRow(props: ItemRowProps) {
 }
 
 /** Skreślenie flamastrem: rośnie od lewej przy odhaczeniu, cofa się przy odznaczeniu. */
-function Strike({ checked, color }: { checked: boolean; color: string }) {
-  // Wartość 0..1 żyje poza stanem Reacta: animacja nie wywołuje renderów.
-  const progress = useRef(new Animated.Value(checked ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.timing(progress, {
-      toValue: checked ? 1 : 0,
-      duration: 260,
-      useNativeDriver: true, // animację liczy natywny wątek UI, nie JavaScript
-    }).start();
-  }, [checked, progress]);
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.strike, { backgroundColor: color, transform: [{ scaleX: progress }] }]}
-    />
-  );
-}
 
 interface ItemEditorProps {
   item: Item;
@@ -220,14 +203,16 @@ function ItemEditor(props: ItemEditorProps) {
             accessibilityRole="button"
             style={({ pressed }) => [styles.photoButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
           >
-            <Text style={[styles.action, { color: c.ink }]}>📷 {hasPhoto ? "Nowe zdjęcie" : "Zrób zdjęcie"}</Text>
+            <CameraIcon color={c.ink} size={18} />
+            <Text style={[styles.action, { color: c.ink }]}>{hasPhoto ? "Nowe zdjęcie" : "Zrób zdjęcie"}</Text>
           </Pressable>
           <Pressable
             onPress={onPickPhoto}
             accessibilityRole="button"
             style={({ pressed }) => [styles.photoButton, { borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}
           >
-            <Text style={[styles.action, { color: c.ink }]}>🖼️ Z galerii</Text>
+            <GalleryIcon color={c.ink} size={18} />
+            <Text style={[styles.action, { color: c.ink }]}>Z galerii</Text>
           </Pressable>
         </View>
       )}
@@ -239,8 +224,8 @@ function ItemEditor(props: ItemEditorProps) {
         <Pressable onPress={onCancel} hitSlop={8} accessibilityRole="button">
           <Text style={[styles.action, { color: c.muted }]}>Anuluj</Text>
         </Pressable>
-        <Pressable onPress={save} accessibilityRole="button" style={[styles.saveButton, { backgroundColor: c.ink }]}>
-          <Text style={[styles.action, { color: c.paper }]}>Zapisz</Text>
+        <Pressable onPress={save} accessibilityRole="button" style={[styles.saveButton, { backgroundColor: c.accent }]}>
+          <Text style={[styles.action, { color: c.accentInk }]}>Zapisz</Text>
         </Pressable>
       </View>
     </View>
@@ -257,42 +242,32 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     minHeight: 42,
     paddingHorizontal: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 999,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   box: {
     width: 24,
     height: 24,
     borderWidth: 2,
-    borderRadius: 6,
+    borderRadius: 12, // okrągły, jak na webie
     alignItems: "center",
     justifyContent: "center",
   },
-  tick: { color: "#fff", fontSize: 15, fontWeight: "800", lineHeight: 18 },
   textWrap: { flex: 1, paddingVertical: 12 },
-  // alignSelf: kontener ma szerokość tekstu, więc skreślenie kończy się na tekście.
   text: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 10, alignSelf: "flex-start" },
-  name: { fontSize: 18 },
+  name: { fontSize: 17, fontWeight: "500" },
+  nameDone: { textDecorationLine: "line-through" },
   qty: { fontSize: 15 },
-  strike: {
-    position: "absolute",
-    left: -5,
-    right: -5,
-    top: "50%",
-    height: 9,
-    marginTop: -3,
-    borderRadius: 999,
-    opacity: 0.75,
-    transformOrigin: "left",
-  },
   editor: { paddingHorizontal: 16, paddingVertical: 12, gap: 10 },
   editorFields: { flexDirection: "row", gap: 8 },
-  field: { minHeight: 46, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  field: { minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
   fieldName: { flex: 1, minWidth: 0 },
   fieldQty: { width: 88 },
   editorActions: { flexDirection: "row", alignItems: "center", gap: 18 },
   action: { fontSize: 16, fontWeight: "600" },
   spacer: { flex: 1 },
-  saveButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999 },
+  saveButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 14 },
 });

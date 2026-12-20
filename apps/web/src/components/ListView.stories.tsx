@@ -18,6 +18,7 @@ const meta = {
     onDelete: fn(),
     onRename: fn(),
     onDeleteList: fn(),
+    onRemoveMember: fn(),
     onDismissError: fn(),
     onDismissNotice: fn(),
     onClearChecked: fn(),
@@ -56,6 +57,18 @@ export const ZInnymiOnline: Story = {
       { id: 2, actor: KUBA, text: "Kuba Nowak odhacza „Jajka”" },
     ],
   },
+};
+
+/** Właściciel widzi osoby na liście i może komuś odebrać dostęp. */
+export const OsobyNaLiscie: Story = {
+  name: "Osoby na liście (właściciel)",
+  args: { online: [ME, ANIA], initialMembersOpen: true },
+};
+
+/** Członek, który nie jest właścicielem: lista osób bez przycisków „Usuń”. */
+export const OsobyJakoGosc: Story = {
+  name: "Osoby na liście (członek)",
+  args: { online: [ME, ANIA], currentUserId: ANIA.id, initialMembersOpen: true },
 };
 
 export const Zaproszenie: Story = { name: "Zaproszenie z kodem QR", args: { initialShareOpen: true } };

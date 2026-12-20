@@ -93,13 +93,13 @@ export function AccountSheet({ visible, onClose }: AccountSheetProps) {
               accessibilityRole="button"
               style={({ pressed }) => [
                 styles.button,
-                { backgroundColor: c.ink, opacity: !ready || saving ? 0.45 : pressed ? 0.85 : 1 },
+                { backgroundColor: c.accent, opacity: !ready || saving ? 0.45 : pressed ? 0.85 : 1 },
               ]}
             >
               {saving ? (
                 <ActivityIndicator color={c.paper} />
               ) : (
-                <Text style={[styles.buttonText, { color: c.paper }]}>Zapisz konto</Text>
+                <Text style={[styles.buttonText, { color: c.accentInk }]}>Zapisz konto</Text>
               )}
             </Pressable>
           </Pressable>
@@ -116,8 +116,8 @@ const styles = StyleSheet.create({
   lead: { fontSize: 15, lineHeight: 21, marginBottom: 4 },
   label: { fontSize: 16, fontWeight: "600" },
   hint: { fontSize: 13, marginTop: -4 },
-  input: { minHeight: 50, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 14, fontSize: 17 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 17 },
   error: { fontWeight: "600" },
-  button: { minHeight: 52, borderRadius: 999, alignItems: "center", justifyContent: "center", marginTop: 6 },
+  button: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", marginTop: 6 },
   buttonText: { fontSize: 17, fontWeight: "700" },
 });

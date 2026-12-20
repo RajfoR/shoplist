@@ -2,47 +2,60 @@
    Jedyny „głośny” element to skreślenie produktu. Reszta jest cicha. */
 
 :root {
-  --bg: #e9efec;
+  /* Neutralne tło, białe karty i JEDEN kolor akcentu (szmaragd): przyciski,
+     odhaczenie, pasek postępu. Czerwony tylko do usuwania i błędów. */
+  --bg: #f6f7f9;
   --paper: #ffffff;
-  --grid: #dbe5ef;
-  --ink: #17231d;
-  --muted: #5d6c65;
-  --line: #ccd8d2;
-  --marker: #e5402a;
+  --grid: #eef0f3; /* delikatne wypełnienie: hover, szkielety, przełącznik */
+  --ink: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #059669;
+  --accent-ink: #ffffff;
+  --accent-soft: #d1fae5;
+  --marker: #dc2626; /* niebezpieczne akcje i błędy */
   --marker-ink: #ffffff;
-  --live: #2e8b57;
-  --pending: #b7791f;
-  --focus: #2f6fc1;
-  --shadow: 0 1px 0 rgb(23 35 29 / 6%), 0 10px 30px -18px rgb(23 35 29 / 35%);
+  --live: #10b981;
+  --pending: #d97706;
+  --focus: #10b981;
+  --shadow: 0 1px 2px rgb(17 24 39 / 4%), 0 4px 16px -6px rgb(17 24 39 / 10%);
+  --shadow-lg: 0 12px 40px -12px rgb(17 24 39 / 25%);
 
-  --font: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
-  --cell: 24px; /* bok kratki: rytm pionowy całej kartki */
-  --radius-sheet: 18px;
-  --radius-field: 10px;
+  --font: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --radius-sheet: 20px;
+  --radius-field: 12px;
 
   color-scheme: light;
   font-family: var(--font);
+  font-feature-settings:
+    "cv11", "ss01"; /* Inter: prostsze „a” i „1”, czytelniej na projektorze */
   font-size: 100%;
   line-height: 1.5;
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1513;
-    --paper: #17201c;
-    --grid: #22302a;
-    --ink: #e4ece7;
-    --muted: #93a39b;
-    --line: #2b3832;
-    --marker: #ff6b4f;
-    --marker-ink: #1a0d0a;
-    --live: #4cc285;
-    --pending: #e0a43a;
-    --focus: #7fb2ff;
-    --shadow: 0 1px 0 rgb(0 0 0 / 30%), 0 12px 30px -16px rgb(0 0 0 / 70%);
+    --bg: #0b0c0e;
+    --paper: #16181c;
+    --grid: #1f2228;
+    --ink: #f3f4f6;
+    --muted: #9ca3af;
+    --line: #2a2e35;
+    --accent: #10b981;
+    --accent-ink: #04150e;
+    --accent-soft: rgb(16 185 129 / 16%);
+    --marker: #f87171;
+    --marker-ink: #1a0606;
+    --live: #34d399;
+    --pending: #fbbf24;
+    --focus: #34d399;
+    --shadow:
+      0 1px 0 rgb(255 255 255 / 3%) inset, 0 8px 24px -12px rgb(0 0 0 / 80%);
+    --shadow-lg: 0 16px 48px -12px rgb(0 0 0 / 80%);
     color-scheme: dark;
   }
 }
@@ -65,7 +78,7 @@ p {
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -81,19 +94,24 @@ p {
 
 .field {
   width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 48px;
+  padding: 0 14px;
   font: inherit;
   font-size: 1rem;
   color: var(--ink);
   background: var(--paper);
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-field);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
+/* Fokus: obramowanie w akcencie + miękka poświata zamiast grubej ramki. */
 .field:focus {
-  border-color: var(--focus);
+  border-color: var(--accent);
   outline: none;
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .field::placeholder {
@@ -114,36 +132,55 @@ p {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 18px;
+  min-height: 48px;
+  padding: 0 20px;
   font: inherit;
-  font-weight: 650;
-  color: var(--paper);
+  font-weight: 600;
+  color: var(--accent-ink);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  background: var(--ink);
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-field);
+  box-shadow:
+    0 1px 2px rgb(5 150 105 / 25%),
+    inset 0 1px 0 rgb(255 255 255 / 15%);
+  transition:
+    transform 0.12s ease,
+    background-color 0.15s ease;
+}
+
+/* Fizyczne „wciśnięcie”: przycisk lekko się zapada pod palcem. */
+.button:not(:disabled):active,
+.icon-button:active,
+.category-pill:active {
+  transform: scale(0.96);
 }
 
 /* Wyłączony przycisk: wyraźnie „szary”, ale czytelny w obu motywach
    (sama przezroczystość dawała w ciemnym motywie mętną plamę). */
+.button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
 .button:disabled {
   color: var(--muted);
   cursor: not-allowed;
-  background: var(--line);
-  border-color: var(--line);
+  background: var(--grid);
+  border-color: var(--grid);
+  box-shadow: none;
 }
 
 .button--secondary {
   color: var(--ink);
-  background: transparent;
+  background: var(--paper);
   border-color: var(--line);
+  box-shadow: var(--shadow);
 }
 
 .button--small {
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 14px;
   font-size: 0.9375rem;
 }
@@ -181,9 +218,13 @@ p {
   background: none;
   border: 0;
   border-radius: 999px;
+  transition:
+    transform 0.12s ease,
+    background-color 0.15s ease;
 }
 
 .icon-button:hover {
+  background: var(--grid);
   color: var(--ink);
 }
 
@@ -242,10 +283,10 @@ p {
 }
 
 .page__title {
-  font-size: clamp(2rem, 7vw, 2.75rem);
-  font-weight: 750;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.875rem, 7vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 
@@ -259,59 +300,26 @@ p {
   padding: max(40px, 8vh) 20px 40px;
 }
 
-.login__sheet {
-  display: grid;
-  gap: 0;
-  width: 12rem;
-  padding: 12px 20px;
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: var(--cell) var(--cell);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  transform: rotate(-2.5deg);
-}
-
-.login__demo {
-  position: relative;
-  justify-self: start;
-  line-height: var(--cell);
-  font-size: 1.125rem;
-}
-
-.login__demo--done::after {
-  content: "";
-  position: absolute;
-  left: -4px;
-  right: -4px;
-  top: 57%;
-  height: 0.45em;
-  margin-top: -0.22em;
-  background: var(--marker);
-  border-radius: 999px;
-  opacity: 0.85;
-  transform: rotate(-2deg) scaleX(0);
-  transform-origin: left center;
-  animation: strike 600ms 500ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
-}
-
-@keyframes strike {
-  to {
-    transform: rotate(-2deg) scaleX(1);
-  }
+/* Znak aplikacji nad tytułem: ten sam co ikona na telefonie i favicon. */
+.login__logo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px -10px rgb(5 150 105 / 60%);
+  animation: note-in 420ms cubic-bezier(0.3, 0.7, 0.2, 1.2) both;
 }
 
 .login__title {
-  font-size: 3.25rem;
-  font-weight: 800;
+  font-size: 2.75rem;
+  font-weight: 750;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
 }
 
 .login__lead {
-  font-size: 1.125rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
   max-width: 34ch;
 }
 
@@ -332,8 +340,8 @@ p {
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
-  background: var(--line);
-  border-radius: 12px;
+  background: var(--grid);
+  border-radius: 14px;
 }
 
 .segmented__option {
@@ -343,17 +351,26 @@ p {
   font: inherit;
   font-size: 0.9375rem;
   white-space: nowrap; /* „Nowe konto” w jednej linii także na 360 px */
-  font-weight: 650;
+  font-weight: 600;
   background: transparent;
   border: 0;
-  border-radius: 9px;
+  border-radius: 10px;
   cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .segmented__option[aria-pressed="true"] {
   color: var(--ink);
   background: var(--paper);
   box-shadow: var(--shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  .segmented__option[aria-pressed="true"] {
+    background: var(--line);
+  }
 }
 
 .field-hint {
@@ -370,9 +387,8 @@ p {
   gap: 10px 16px;
   margin-top: 16px;
   padding: 12px 14px;
-  background: var(--paper);
-  border: 1px dashed var(--line);
-  border-radius: 14px;
+  background: var(--accent-soft);
+  border-radius: 16px;
 }
 
 .guest-banner p {
@@ -407,18 +423,36 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 72px;
-  padding: 12px 12px 12px 18px;
+  min-height: 76px;
+  padding: 12px 14px;
   color: inherit;
   text-decoration: none;
   background: var(--paper);
-  border-radius: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
   box-shadow: var(--shadow);
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .lists__row:hover {
   transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Inicjał listy w kwadraciku w kolorze akcentu: lista ma „twarz”, łatwiej ją znaleźć wzrokiem. */
+.lists__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  border-radius: 14px;
 }
 
 .lists__row:active {
@@ -433,8 +467,8 @@ p {
 
 .lists__name {
   overflow: hidden;
-  font-size: 1.125rem;
-  font-weight: 650;
+  font-size: 1.0625rem;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -455,16 +489,50 @@ p {
   display: grid;
   gap: 4px;
   justify-items: center;
-  padding: 28px 20px;
+  padding: 36px 24px;
   text-align: center;
   background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sheet);
   box-shadow: var(--shadow);
 }
 
-.empty-card__icon {
-  margin-bottom: 4px;
-  font-size: 2.25rem;
+/* Ikona pustego stanu (EmptyArt): ikona w kółku w kolorze akcentu. */
+.empty-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 50%;
+  animation: note-in 420ms cubic-bezier(0.3, 0.7, 0.2, 1.2) both;
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+}
+
+/* „Zakładka alejki”: kolor kategorii zamiast emoji. */
+.category-dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  vertical-align: 0.02em;
+  background: var(--cat);
+  border-radius: 50%;
+}
+
+.sheet__section--category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .empty-card__title {
@@ -535,6 +603,7 @@ p {
 
 .connection[data-status="open"] .connection__dot {
   background: var(--live);
+  animation: live-pulse 2s ease-in-out infinite;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 22%, transparent);
 }
 
@@ -560,6 +629,40 @@ p {
   border: 2px solid var(--bg);
 }
 
+@keyframes live-pulse {
+  50% {
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--live) 0%, transparent);
+  }
+}
+
+/* Pasek postępu „3 z 5 kupione”: od razu widać, ile zostało. */
+.progress {
+  display: grid;
+  gap: 6px;
+  margin: -4px 0 16px;
+}
+
+.progress__text {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.progress__bar {
+  height: 6px;
+  overflow: hidden;
+  background: var(--grid);
+  border-radius: 999px;
+}
+
+.progress__bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.4s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
 /* ---------- Osoby ---------- */
 
 .avatar {
@@ -573,7 +676,9 @@ p {
   font-size: 0.75rem;
   font-weight: 700;
   border-radius: 50%;
-  transition: opacity 0.3s, filter 0.3s;
+  transition:
+    opacity 0.3s,
+    filter 0.3s;
 }
 
 .avatar--more {
@@ -658,30 +763,29 @@ p {
   }
 }
 
-/* Kartka w kratkę. Wysokość wiersza = 2 kratki, więc tekst siedzi w liniach. */
+/* Karta z produktami: biała, cienka ramka, miękki cień. */
 .sheet {
-  padding: calc(var(--cell) / 2) 0;
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: var(--cell) var(--cell);
-  background-position: -1px -1px;
+  padding: 6px 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sheet);
   box-shadow: var(--shadow);
 }
 
 .sheet__empty {
-  padding: var(--cell) 20px;
+  padding: 24px 20px;
   color: var(--muted);
 }
 
+/* Nagłówek alejki: małe wersaliki, jak w nowoczesnych listach ustawień. */
 .sheet__section {
-  margin: calc(var(--cell) / 2) 20px 0;
+  margin: 14px 20px 2px;
   color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 650;
-  line-height: var(--cell);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 24px;
+  text-transform: uppercase;
 }
 
 .items {
@@ -694,8 +798,13 @@ p {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: calc(var(--cell) * 2);
+  min-height: 56px;
   padding: 0 8px 0 12px;
+  transition: background-color 0.15s ease;
+}
+
+.item:hover {
+  background: color-mix(in srgb, var(--grid) 60%, transparent);
 }
 
 .item__checkbox {
@@ -708,20 +817,29 @@ p {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
-  min-height: calc(var(--cell) * 2);
+  gap: 14px;
+  min-height: 56px;
   padding: 0 8px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Okrągły checkbox: większy cel dotyku, przy odhaczeniu „wskakuje” zielony z ptaszkiem. */
 .item__box {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   background: var(--paper);
-  border: 2px solid var(--muted);
-  border-radius: 5px;
+  border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 50%;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.item__label:active .item__box {
+  transform: scale(0.85);
 }
 
 .item__checkbox:focus-visible + .item__label .item__box {
@@ -733,8 +851,8 @@ p {
   background:
     no-repeat center / 14px
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 7.5l3 3L12 3' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
-    var(--marker);
-  border-color: var(--marker);
+    var(--accent);
+  border-color: var(--accent);
 }
 
 .item__text {
@@ -743,7 +861,8 @@ p {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -752,33 +871,14 @@ p {
   font-size: 0.9375rem;
 }
 
-/* Skreślenie flamastrem: rośnie od lewej przy odhaczeniu, cofa się przy odznaczeniu. */
+/* Kupione: przekreślenie i wyszarzenie. Element .item__strike nie jest już rysowany. */
 .item__strike {
-  position: absolute;
-  left: -5px;
-  right: -5px;
-  top: 57%; /* środek małych liter, nie całej linii (wysokie wydłużenia kroju) */
-  height: 0.48em;
-  margin-top: -0.24em;
-  background: var(--marker);
-  border-radius: 999px;
-  opacity: 0.82;
-  mix-blend-mode: multiply;
-  transform: rotate(-1.5deg) scaleX(0);
-  transform-origin: left center;
-  transition: transform 260ms cubic-bezier(0.3, 0.7, 0.2, 1);
-  pointer-events: none;
+  display: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .item__strike {
-    mix-blend-mode: normal;
-    opacity: 0.6;
-  }
-}
-
-.item[data-checked] .item__strike {
-  transform: rotate(-1.5deg) scaleX(1);
+.item[data-checked] .item__name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
 }
 
 .item[data-checked] .item__name,
@@ -825,7 +925,8 @@ p {
 }
 
 .item__thumb--loading {
-  background: linear-gradient(90deg, var(--line), var(--grid), var(--line)) 0 0 / 200% 100%;
+  background: linear-gradient(90deg, var(--line), var(--grid), var(--line)) 0
+    0 / 200% 100%;
   animation: shimmer 1.2s linear infinite;
 }
 
@@ -837,13 +938,10 @@ p {
 }
 
 .sheet__empty--big {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.sheet__empty-icon {
-  font-size: 2.5rem;
+  display: grid;
+  justify-items: center;
+  padding-block: 32px;
+  text-align: center;
 }
 
 /* ---------- Szkielety (ładowanie) ---------- */
@@ -851,7 +949,8 @@ p {
 .skeleton {
   display: block;
   height: 0.9em;
-  background: linear-gradient(90deg, var(--line), var(--grid), var(--line)) 0 0 / 200% 100%;
+  background: linear-gradient(90deg, var(--line), var(--grid), var(--line)) 0
+    0 / 200% 100%;
   border-radius: 6px;
   animation: shimmer 1.2s linear infinite;
 }
@@ -957,9 +1056,9 @@ p {
   min-width: 11rem;
   padding: 4px;
   background: var(--paper);
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-field);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 .photo-menu__item {
@@ -997,7 +1096,7 @@ p {
   width: min(100%, 620px);
   margin: 0 auto;
   padding: 12px 16px max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--bg) 70%, transparent);
+  background: linear-gradient(to top, var(--bg) 75%, transparent);
 }
 
 .add-item {
@@ -1038,8 +1137,9 @@ p {
 
 .add-item__submit {
   flex: none;
-  width: 44px;
+  width: 48px;
   padding: 0;
+  border-radius: 50%;
 }
 
 .add-item__submit-text {
@@ -1060,7 +1160,8 @@ p {
 
   .add-item__submit {
     width: auto;
-    padding: 0 18px;
+    padding: 0 20px;
+    border-radius: var(--radius-field);
   }
 
   .add-item__submit-text {
@@ -1128,8 +1229,6 @@ p {
   background: rgb(0 0 0 / 35%);
 }
 
-/* Kategoria w formularzu dodawania: widać samo emoji, a przezroczysty <select>
-   na wierzchu otwiera systemowy wybierak z pełnymi nazwami. */
 /* Pigułka kategorii nad polem dodawania. Pod spodem jest prawdziwy <select>
    (przezroczysty), więc działa klawiatura, czytnik ekranu i systemowy wybierak. */
 .category-pill {
@@ -1143,7 +1242,7 @@ p {
   font-size: 0.875rem;
   font-weight: 600;
   background: var(--paper);
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 999px;
   box-shadow: var(--shadow);
 }
@@ -1189,6 +1288,7 @@ p {
   font-weight: 600;
   background: var(--ink);
   border-radius: 14px;
+  box-shadow: var(--shadow-lg);
 }
 
 .toast__close {
@@ -1204,7 +1304,8 @@ p {
   z-index: 10;
   display: grid;
   place-items: end center;
-  background: rgb(10 16 13 / 45%);
+  background: rgb(10 12 16 / 50%);
+  backdrop-filter: blur(4px);
 }
 
 @media (min-width: 640px) {
@@ -1239,6 +1340,75 @@ p {
   letter-spacing: -0.01em;
 }
 
+/* Arkusz „Osoby na liście”. */
+.members--button {
+  margin: -6px -8px;
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  transition: background-color 0.15s ease;
+}
+
+.members--button:hover {
+  background: var(--grid);
+}
+
+.people {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.people__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.people__name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.people__status {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.people__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.people__hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.button--danger {
+  color: var(--marker-ink);
+  background: var(--marker);
+  border-color: var(--marker);
+  box-shadow: none;
+}
+
 .share__qr {
   display: grid;
   place-items: center;
@@ -1263,21 +1433,22 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .item__strike {
-    transition: none;
-  }
-
   .avatar--online::after,
   .live-toast,
   .item__thumb,
   .add-item__attach--photo,
   .skeleton,
-  .item__thumb--loading {
+  .item__thumb--loading,
+  .empty-art,
+  .login__logo,
+  .connection__dot {
     animation: none;
   }
 
-  .login__demo--done::after {
-    animation: none;
-    transform: rotate(-2deg) scaleX(1);
+  .button,
+  .icon-button,
+  .item__box,
+  .progress__bar span {
+    transition: none;
   }
 }

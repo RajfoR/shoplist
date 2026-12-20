@@ -65,6 +65,7 @@ export function fakeApi(overrides: Partial<Record<keyof Api, jest.Mock>> = {}) {
     getList: jest.fn(),
     renameList: jest.fn(),
     deleteList: jest.fn(),
+    removeMember: jest.fn(),
     joinList: jest.fn(),
     addItem: jest.fn(),
     updateItem: jest.fn(),

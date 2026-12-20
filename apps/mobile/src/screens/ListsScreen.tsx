@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { AccountSheet } from "../components/AccountSheet";
+import { EmptyArt } from "../components/EmptyArt";
 import type { RootStackParamList } from "../navigation";
 import { useColors } from "../theme";
 
@@ -96,7 +97,7 @@ export function ListsScreen({ navigation }: Props) {
             </View>
 
             {isGuest && (
-              <View style={[styles.banner, { backgroundColor: c.paper, borderColor: c.line }]}>
+              <View style={[styles.banner, { backgroundColor: c.accentSoft }]}>
                 <Text style={[styles.bannerText, { color: c.ink }]}>
                   <Text style={styles.bold}>Jesteś gościem.</Text> Zapisz konto, żeby wejść na swoje listy z innego
                   telefonu.
@@ -129,10 +130,10 @@ export function ListsScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.button,
-                  { backgroundColor: c.ink, opacity: !name.trim() || creating ? 0.45 : pressed ? 0.85 : 1 },
+                  { backgroundColor: c.accent, opacity: !name.trim() || creating ? 0.45 : pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text style={[styles.buttonText, { color: c.paper }]}>Utwórz</Text>
+                <Text style={[styles.buttonText, { color: c.accentInk }]}>Utwórz</Text>
               </Pressable>
             </View>
 
@@ -161,9 +162,9 @@ export function ListsScreen({ navigation }: Props) {
               </Pressable>
             </View>
           ) : (
-            // Ta sama karta pustego stanu co na webie: ikona, pogrubiony tytuł, podpowiedź.
+            // Ta sama karta pustego stanu co na webie: ilustracja, pogrubiony tytuł, podpowiedź.
             <View style={[styles.emptyCard, { backgroundColor: c.paper }]}>
-              <Text style={styles.emptyIcon}>📝</Text>
+              <EmptyArt kind="lists" colors={c} />
               <Text style={[styles.emptyTitle, { color: c.ink }]}>Nie masz jeszcze żadnej listy</Text>
               <Text style={[styles.emptyBody, { color: c.muted }]}>
                 Utwórz pierwszą powyżej albo zeskanuj kod QR od znajomego.
@@ -179,9 +180,15 @@ export function ListsScreen({ navigation }: Props) {
             accessibilityLabel={`${item.name}, zmieniona ${relativeTime(item.updated_at)}`}
             style={({ pressed }) => [
               styles.row,
-              { backgroundColor: c.paper, transform: [{ scale: pressed ? 0.99 : 1 }] },
+              { backgroundColor: c.paper, borderColor: c.line, transform: [{ scale: pressed ? 0.98 : 1 }] },
             ]}
           >
+            {/* Inicjał listy w kwadraciku w kolorze akcentu (jak na webie). */}
+            <View style={[styles.initial, { backgroundColor: c.accentSoft }]}>
+              <Text style={[styles.initialText, { color: c.accent }]}>
+                {item.name.trim().charAt(0).toUpperCase() || "?"}
+              </Text>
+            </View>
             <View style={styles.rowText}>
               <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>
                 {item.name}
@@ -198,31 +205,33 @@ export function ListsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  initial: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  initialText: { fontSize: 18, fontWeight: "700" },
   content: { padding: 16, paddingBottom: 48 },
   header: { gap: 14, marginBottom: 16 },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   hello: { fontSize: 15, fontWeight: "600" },
   link: { fontSize: 15, fontWeight: "600" },
   newRow: { flexDirection: "row", gap: 8 },
-  input: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 999, justifyContent: "center" },
+  input: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
+  button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 14, justifyContent: "center" },
   buttonText: { fontSize: 16, fontWeight: "700" },
   scanButton: {
     minHeight: 48,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
   error: { fontWeight: "600" },
-  banner: { borderWidth: 1, borderStyle: "dashed", borderRadius: 14, padding: 14, gap: 10 },
+  banner: { borderRadius: 16, padding: 14, gap: 10 },
   bannerText: { fontSize: 15, lineHeight: 21 },
   bold: { fontWeight: "700" },
   bannerButton: {
     alignSelf: "flex-start",
     minHeight: 40,
     paddingHorizontal: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 999,
     justifyContent: "center",
   },
@@ -232,9 +241,11 @@ const styles = StyleSheet.create({
     minHeight: 72,
     marginBottom: 10,
     paddingVertical: 12,
-    paddingLeft: 18,
+    paddingLeft: 14,
     paddingRight: 14,
-    borderRadius: 14,
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 18,
     // Delikatny cień jak --shadow na webie (Android rysuje go przez elevation).
     elevation: 1,
     shadowColor: "#17231d",
@@ -248,7 +259,6 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 26, marginLeft: 12 },
   empty: { paddingVertical: 32, gap: 8 },
   emptyCard: { alignItems: "center", gap: 4, paddingVertical: 28, paddingHorizontal: 20, borderRadius: 18 },
-  emptyIcon: { fontSize: 36, marginBottom: 4 },
   emptyTitle: { fontSize: 17, fontWeight: "700", textAlign: "center" },
   emptyBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
 });
