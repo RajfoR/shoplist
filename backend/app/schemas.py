@@ -113,6 +113,15 @@ class ListSummary(ListOut):
     member_count: int
 
 
+class SuggestionOut(ORM):
+    """Produkt z historii listy: podpowiedź przy dodawaniu."""
+
+    name: str
+    category: Category
+    quantity: str | None
+    uses: int
+
+
 class ShareTokenOut(BaseModel):
     share_token: str
 

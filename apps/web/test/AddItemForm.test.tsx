@@ -130,3 +130,42 @@ test("na laptopie aparat od razu otwiera wybór pliku, bez menu", async () => {
   expect(click).toHaveBeenCalled();
   expect(screen.queryByRole("menu")).toBeNull();
 });
+
+describe("inteligentne dodawanie", () => {
+  test("„2 kg pomidorów” → Pomidory, 2 kg, warzywa", async () => {
+    const onAdd = jest.fn();
+    render(<AddItemForm onAdd={onAdd} />);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Co kupić?"), "2 kg pomidorów{Enter}");
+    expect(onAdd).toHaveBeenCalledWith("Pomidory", "2 kg", "owoce_warzywa");
+  });
+
+  test("wklejona lista dodaje kilka produktów naraz", async () => {
+    const onAdd = jest.fn();
+    render(<AddItemForm onAdd={onAdd} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Co kupić?"));
+    await user.paste("mleko, chleb, 6 jajek");
+    expect(screen.getByText("Dodasz 3 produkty")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(onAdd.mock.calls).toEqual([
+      ["Mleko", null, "nabial"],
+      ["Chleb", null, "pieczywo"],
+      ["Jajka", "6", "nabial"],
+    ]);
+  });
+
+  test("chip „Często kupujesz” dodaje produkt jednym kliknięciem", async () => {
+    const onAdd = jest.fn();
+    const suggestions = [
+      { name: "Mleko", category: "nabial" as const, quantity: "2 l", uses: 5 },
+      { name: "Chleb", category: "pieczywo" as const, quantity: null, uses: 3 },
+    ];
+    render(<AddItemForm onAdd={onAdd} suggestions={suggestions} onList={["Chleb"]} />);
+    const user = userEvent.setup();
+    // Chleba nie podpowiada, bo już czeka na liście.
+    expect(screen.queryByRole("button", { name: /Dodaj Chleb/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Dodaj Mleko, 2 l" }));
+    expect(onAdd).toHaveBeenCalledWith("Mleko", "2 l", "nabial");
+  });
+});

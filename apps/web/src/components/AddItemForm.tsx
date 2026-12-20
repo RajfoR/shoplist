@@ -1,7 +1,16 @@
 import type { Category } from "@shoplist/api-client";
-import { DEFAULT_CATEGORY, guessCategory } from "@shoplist/core";
+import {
+  categoryInfo,
+  DEFAULT_CATEGORY,
+  guessCategory,
+  nameKey,
+  parseItemInput,
+  suggest,
+  type Suggestion,
+} from "@shoplist/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { CategoryDot } from "./CategoryDot";
 import { CategorySelect } from "./CategorySelect";
 import { CameraIcon } from "./Icons";
 import { canTakePhoto, usePhotoInputs } from "./photoSource";
@@ -12,9 +21,13 @@ export interface AddItemFormProps {
   disabled?: boolean;
   /** Pokaż aparat w polu nazwy (lista obsługuje zdjęcia). */
   allowPhoto?: boolean;
+  /** Historia listy: chipy „Często kupujesz” i autouzupełnianie. */
+  suggestions?: Suggestion[];
+  /** Nazwy produktów, które już czekają na liście (tych nie podpowiadamy). */
+  onList?: string[];
 }
 
-export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemFormProps) {
+export function AddItemForm({ onAdd, disabled, allowPhoto = false, suggestions = [], onList = [] }: AddItemFormProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
@@ -23,24 +36,50 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemForm
   const [photo, setPhoto] = useState<File | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
+  // Na bieżąco: co aplikacja rozumie z wpisanego tekstu („2 kg pomidorów” → Pomidory · 2 kg).
+  const parsed = parseItemInput(name);
+  const single = parsed.length === 1 ? parsed[0]! : null;
+  const chips = suggest(name, suggestions, onList);
+
   const changeName = (value: string) => {
     setName(value);
-    if (!categoryTouched) setCategory(guessCategory(value));
+    if (!categoryTouched) {
+      const items = parseItemInput(value);
+      setCategory(items.length === 1 ? items[0]!.category : guessCategory(value));
+    }
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (photo) onAdd(trimmed, quantity.trim() || null, category, photo);
-    else onAdd(trimmed, quantity.trim() || null, category);
+  // Po dodaniu fokus zostaje w polu: kilka rzeczy pod rząd bez dotykania ekranu.
+  const reset = () => {
     setName("");
     setQuantity("");
     setCategory(DEFAULT_CATEGORY);
     setCategoryTouched(false);
     setPhoto(null);
-    // Fokus zostaje w polu: dodawanie kilku rzeczy pod rząd bez dotykania ekranu.
     nameRef.current?.focus();
+  };
+
+  // Chip dodaje produkt od razu, z ilością i kategorią z historii: dwa dotknięcia mniej.
+  const addSuggestion = (s: Suggestion) => {
+    onAdd(s.name, s.quantity, s.category);
+    reset();
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (parsed.length === 0) return;
+    if (parsed.length > 1) {
+      // Wklejona lista: każdy produkt z własną ilością i zgadniętą kategorią.
+      for (const p of parsed) onAdd(p.name, p.quantity, p.category);
+      reset();
+      return;
+    }
+    const item = single!;
+    // Ręcznie wpisana ilość wygrywa z rozpoznaną z tekstu.
+    const qty = quantity.trim() || item.quantity;
+    if (photo) onAdd(item.name, qty, category, photo);
+    else onAdd(item.name, qty, category);
+    reset();
   };
 
   return (
@@ -48,15 +87,48 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemForm
       {/* Kategoria nad polem, z nazwą: widać, co aplikacja zgadła („Mleko” → Nabiał),
           a w rzędzie z polem zostaje miejsce na nazwę produktu. */}
       <div className="add-item__tools">
-        <CategorySelect
-          variant="pill"
-          value={category}
-          onChange={(c) => {
-            setCategory(c);
-            setCategoryTouched(true);
-          }}
-          disabled={disabled}
-        />
+        {parsed.length > 1 ? (
+          <span className="add-item__preview" aria-live="polite">
+            Dodasz {parsed.length} {parsed.length < 5 ? "produkty" : "produktów"}
+          </span>
+        ) : (
+          <CategorySelect
+            variant="pill"
+            value={category}
+            onChange={(c) => {
+              setCategory(c);
+              setCategoryTouched(true);
+            }}
+            disabled={disabled}
+          />
+        )}
+        {single && (single.quantity || nameKey(single.name) !== nameKey(name)) && (
+          <span className="add-item__preview" aria-live="polite">
+            {single.name}
+            {(quantity.trim() || single.quantity) && <span className="add-item__preview-qty">{quantity.trim() || single.quantity}</span>}
+          </span>
+        )}
+        {chips.length > 0 && (
+          <div className="suggestions" role="group" aria-label={name.trim() ? "Podpowiedzi" : "Często kupujesz"}>
+            {!name.trim() && <span className="suggestions__label">Często:</span>}
+            {chips.map((s) => (
+              <button
+                key={s.name}
+                type="button"
+                className="suggestion"
+                // mousedown zamiast click nie zabiera fokusu z pola: klawiatura na telefonie zostaje.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => addSuggestion(s)}
+                disabled={disabled}
+                aria-label={`Dodaj ${s.name}${s.quantity ? `, ${s.quantity}` : ""}`}
+              >
+                <CategoryDot color={categoryInfo(s.category).color} />
+                {s.name}
+                {s.quantity && <span className="suggestion__qty">{s.quantity}</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="add-item__row">
         {/* Aparat siedzi w polu nazwy (jak w komunikatorach): nie zabiera miejsca w rzędzie. */}
@@ -66,9 +138,9 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemForm
             className="field"
             value={name}
             onChange={(e) => changeName(e.target.value)}
-            placeholder="Co kupić?"
+            placeholder="np. 2 kg jabłek"
             aria-label="Co kupić?"
-            maxLength={120}
+            maxLength={600}
             enterKeyHint="done"
             disabled={disabled}
           />
@@ -87,13 +159,13 @@ export function AddItemForm({ onAdd, disabled, allowPhoto = false }: AddItemForm
           className="field field--qty"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
-          placeholder="ile?"
+          placeholder={single?.quantity ?? "ile?"}
           aria-label="Ilość"
           maxLength={40}
           disabled={disabled}
         />
         {/* Na telefonie „+” zamiast „Dodaj” (jak w mobilce): więcej miejsca na nazwę. */}
-        <button type="submit" className="button add-item__submit" disabled={disabled || !name.trim()} aria-label="Dodaj">
+        <button type="submit" className="button add-item__submit" disabled={disabled || parsed.length === 0} aria-label="Dodaj">
           <span className="add-item__submit-text">Dodaj</span>
           <span className="add-item__submit-plus" aria-hidden>
             +

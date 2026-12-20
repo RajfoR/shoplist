@@ -1116,7 +1116,94 @@ p {
 
 .add-item__tools {
   display: flex;
+  align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+/* Podgląd rozpoznania („Pomidory · 2 kg”) i chipy „Często kupujesz” obok kategorii. */
+.add-item__preview {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  animation: chip-in 160ms ease-out both;
+}
+
+.add-item__preview-qty {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.suggestions {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Zanikanie przy prawej krawędzi: widać, że można przewinąć. */
+  mask-image: linear-gradient(to right, #000 85%, transparent);
+}
+
+.suggestions::-webkit-scrollbar {
+  display: none;
+}
+
+.suggestions__label {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  animation: chip-in 160ms ease-out both;
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease;
+}
+
+.suggestion:hover {
+  border-color: var(--accent);
+}
+
+.suggestion:active {
+  transform: scale(0.95);
+}
+
+.suggestion__qty {
+  color: var(--muted);
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .add-item__row {
@@ -1545,6 +1632,8 @@ p {
   .add-item__attach--photo,
   .skeleton,
   .item__thumb--loading,
+  .suggestion,
+  .add-item__preview,
   .empty-art,
   .login__logo,
   .connection__dot {

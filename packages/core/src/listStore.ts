@@ -16,6 +16,7 @@ import {
 
 import { ApiError, NetworkError, type Api, type PhotoFile } from "./api";
 import { guessCategory } from "./categories";
+import { nameKey, type Suggestion } from "./smartAdd";
 import { applyPresence, describeEvent, MAX_NOTICES, type Notice } from "./live";
 import {
   optimisticCreate,
@@ -44,6 +45,8 @@ export interface ListState {
   notices: Notice[];
   /** Id produktów, do których właśnie wysyłamy zdjęcie (do miniatury „wysyłam”). */
   uploading: string[];
+  /** Historia listy (najczęściej kupowane), do podpowiedzi przy dodawaniu. */
+  suggestions: Suggestion[];
 }
 
 export interface SocketLike {
@@ -75,6 +78,7 @@ export class ListStore {
     online: [],
     notices: [],
     uploading: [],
+    suggestions: [],
   };
   private readonly listeners = new Set<() => void>();
   private socket: SocketLike | null = null;
@@ -127,6 +131,34 @@ export class ListStore {
     this.socket.start();
     // Nie czekamy na WS: jeśli socket nie wstanie, lista i tak się załaduje.
     void this.resync();
+    void this.loadSuggestions();
+  }
+
+  /** Podpowiedzi to dodatek: gdy się nie wczytają, formularz działa bez nich (bez toasta). */
+  private loadSuggestions = async (): Promise<void> => {
+    try {
+      const suggestions = await this.deps.api.getSuggestions(this.deps.listId);
+      if (!this.stopped) this.set({ suggestions });
+    } catch {
+      // celowo cicho
+    }
+  };
+
+  /** Lokalnie to samo, co robi serwer (UPSERT): podpowiedzi od razu znają nowy produkt. */
+  private remember(item: Item): void {
+    const key = nameKey(item.name);
+    const old = this.state.suggestions.find((s) => nameKey(s.name) === key);
+    const entry: Suggestion = {
+      name: item.name,
+      category: item.category,
+      quantity: item.quantity,
+      uses: (old?.uses ?? 0) + 1,
+    };
+    const rest = this.state.suggestions.filter((s) => s !== old);
+    // Ta sama kolejność co na serwerze: więcej dodań wyżej, przy remisie świeższe.
+    const at = rest.findIndex((s) => s.uses <= entry.uses);
+    const suggestions = at === -1 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
+    this.set({ suggestions });
   }
 
   stop(): void {
@@ -218,6 +250,7 @@ export class ListStore {
       updated_at: now,
     };
     this.updateList((l) => optimisticCreate(l, item));
+    this.remember(item);
 
     const created = this.enqueue(item.id, async () => {
       try {

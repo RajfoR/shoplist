@@ -61,6 +61,7 @@ export function ListScreen({ route, navigation }: Props) {
     deleteList,
     removeMember,
     resetShareToken,
+    suggestions,
     setPhoto,
     removePhoto,
     clearChecked,
@@ -301,6 +302,8 @@ export function ListScreen({ route, navigation }: Props) {
         )}
         <AddItemForm
           colors={c}
+          suggestions={suggestions}
+          onList={items.filter((i) => !i.checked).map((i) => i.name)}
           onAdd={(name, qty, category, photoUri) =>
             void addItem(name, qty, category, photoUri ? photoFile(photoUri) : undefined)
           }

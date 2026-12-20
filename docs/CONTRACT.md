@@ -175,3 +175,11 @@ Przy tym samym polu wygrywa ostatni zapis; pola pominięte w PATCH zostają bez 
 Stary link i kod QR od razu przestają działać (`/lists/join` → `404`), członkowie zostają.
 Serwer wysyła `list.share_token` z `{share_token}`, żeby u wszystkich arkusz „Zaproś” pokazywał nowy link.
 
+
+## Historia i podpowiedzi
+
+Każde `POST /lists/{id}/items` zapisuje produkt w `item_history` (UPSERT po `lower(trim(name))`:
+`uses + 1`, nazwa, kategoria i ilość z ostatniego dodania). Usuwanie i „Wyczyść kupione” historii nie ruszają.
+`GET /lists/{id}/suggestions` → `SuggestionOut[]` (`name`, `category`, `quantity`, `uses`), najwyżej 40,
+posortowane po `uses` malejąco, potem po świeżości. Tylko członkowie (inni: `404`).
+Rozbiór tekstu („2 kg pomidorów” → nazwa, ilość, kategoria) robi klient (`@shoplist/core`, `smartAdd.ts`).

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 
-import { ANIA, fakePhotoUrl, groceries, groceriesWithPhotos, KUBA, listDetail, ME } from "../fixtures";
+import { ANIA, fakePhotoUrl, groceries, groceriesWithPhotos, KUBA, listDetail, ME, suggestions } from "../fixtures";
 import { ListView } from "./ListView";
 
 const meta = {
@@ -20,6 +20,7 @@ const meta = {
     onDeleteList: fn(),
     onRemoveMember: fn(),
     onResetShareLink: fn(),
+    suggestions,
     onDismissError: fn(),
     onDismissNotice: fn(),
     onClearChecked: fn(),

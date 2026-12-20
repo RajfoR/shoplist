@@ -50,10 +50,10 @@ function answerAlertWith(option: "Zrób zdjęcie" | "Z galerii") {
 
 afterEach(() => jest.restoreAllMocks());
 
-async function setup() {
+async function setup(extra: Partial<AddItemFormProps> = {}) {
   const onAdd = jest.fn();
   const user = userEvent.setup();
-  await render(<Form onAdd={onAdd} onScan={jest.fn()} />);
+  await render(<Form onAdd={onAdd} onScan={jest.fn()} {...extra} />);
   return { onAdd, user };
 }
 
@@ -118,4 +118,19 @@ test("pigułka kategorii pokazuje, co aplikacja zgadła z nazwy", async () => {
   await user.type(screen.getByLabelText("Co kupić?"), "Mleko");
   expect(screen.getByRole("button", { name: "Kategoria: Nabiał i jajka" })).toBeOnTheScreen();
   expect(screen.getByText("Nabiał i jajka")).toBeOnTheScreen();
+});
+
+test("„2 kg pomidorów” → Pomidory, 2 kg, warzywa (ten sam parser co web)", async () => {
+  const { onAdd, user } = await setup();
+  await user.type(screen.getByLabelText("Co kupić?"), "2 kg pomidorów");
+  expect(screen.getByText("Pomidory · 2 kg")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Dodaj" }));
+  expect(onAdd).toHaveBeenCalledWith("Pomidory", "2 kg", "owoce_warzywa");
+});
+
+test("chip „Często kupujesz” dodaje produkt jednym dotknięciem", async () => {
+  const suggestions = [{ name: "Mleko", category: "nabial" as const, quantity: "2 l", uses: 5 }];
+  const { onAdd, user } = await setup({ suggestions });
+  await user.press(screen.getByRole("button", { name: "Dodaj Mleko, 2 l" }));
+  expect(onAdd).toHaveBeenCalledWith("Mleko", "2 l", "nabial");
 });

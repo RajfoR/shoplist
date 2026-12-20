@@ -1,10 +1,18 @@
 import type { Category } from "@shoplist/api-client";
-import { DEFAULT_CATEGORY, guessCategory } from "@shoplist/core";
+import {
+  categoryInfo,
+  DEFAULT_CATEGORY,
+  guessCategory,
+  nameKey,
+  parseItemInput,
+  suggest,
+  type Suggestion,
+} from "@shoplist/core";
 import { useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import type { Colors } from "../theme";
-import { CategoryPicker } from "./CategoryPicker";
+import { CategoryDot, CategoryPicker } from "./CategoryPicker";
 import { CameraIcon } from "./Icons";
 import { usePhotoPicker } from "./usePhotoPicker";
 
@@ -18,9 +26,13 @@ export interface AddItemFormProps {
   /** `photoUri`: lokalny plik zdjęcia z aparatu, jeśli użytkownik je dołączył. */
   onAdd: (name: string, qty: string | null, category: Category, photoUri?: string) => void;
   onScan: () => void;
+  /** Historia listy: chipy „Często kupujesz” i autouzupełnianie (jak na webie). */
+  suggestions?: Suggestion[];
+  /** Nazwy produktów, które już czekają na liście (tych nie podpowiadamy). */
+  onList?: string[];
 }
 
-export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
+export function AddItemForm({ colors: c, onAdd, onScan, suggestions = [], onList = [] }: AddItemFormProps) {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [category, setCategory] = useState<Category>(DEFAULT_CATEGORY);
@@ -30,16 +42,38 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
   const photo = usePhotoPicker(name.trim() || "nowy produkt", setPhotoUri);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
 
+  // Ten sam parser co na webie (@shoplist/core): „2 kg pomidorów” → Pomidory · 2 kg.
+  const parsed = parseItemInput(name);
+  const single = parsed.length === 1 ? parsed[0]! : null;
+  const chips = suggest(name, suggestions, onList);
+  const showPreview = single !== null && (single.quantity !== null || nameKey(single.name) !== nameKey(name));
+
   const changeName = (value: string) => {
     setName(value);
-    if (!categoryTouched) setCategory(guessCategory(value));
+    if (!categoryTouched) {
+      const items = parseItemInput(value);
+      setCategory(items.length === 1 ? items[0]!.category : guessCategory(value));
+    }
+  };
+
+  const addSuggestion = (s: Suggestion) => {
+    onAdd(s.name, s.quantity, s.category);
+    setName("");
+    setQuantity("");
+    setCategory(DEFAULT_CATEGORY);
+    setCategoryTouched(false);
   };
 
   const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (photoUri) onAdd(trimmed, quantity.trim() || null, category, photoUri);
-    else onAdd(trimmed, quantity.trim() || null, category);
+    if (parsed.length === 0) return;
+    if (parsed.length > 1) {
+      for (const p of parsed) onAdd(p.name, p.quantity, p.category);
+    } else {
+      const item = single!;
+      const qty = quantity.trim() || item.quantity;
+      if (photoUri) onAdd(item.name, qty, category, photoUri);
+      else onAdd(item.name, qty, category);
+    }
     setName("");
     setQuantity("");
     setCategory(DEFAULT_CATEGORY);
@@ -55,6 +89,47 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
     <View style={styles.wrap}>
       {/* Dwa rzędy zamiast jednego: na telefonie 360 dp pięć kontrolek w rzędzie zostawiało
           na nazwę produktu ~70 dp. Teraz pole nazwy ma prawie całą szerokość ekranu. */}
+      {(chips.length > 0 || showPreview || parsed.length > 1) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.chips}
+        >
+          {parsed.length > 1 && (
+            <View style={[styles.preview, { backgroundColor: c.accentSoft }]}>
+              <Text style={[styles.previewText, { color: c.accent }]}>
+                Dodasz {parsed.length} {parsed.length < 5 ? "produkty" : "produktów"}
+              </Text>
+            </View>
+          )}
+          {showPreview && single && (
+            <View style={[styles.preview, { backgroundColor: c.accentSoft }]} accessibilityLiveRegion="polite">
+              <Text style={[styles.previewText, { color: c.accent }]}>
+                {single.name}
+                {(quantity.trim() || single.quantity) && ` · ${quantity.trim() || single.quantity}`}
+              </Text>
+            </View>
+          )}
+          {!name.trim() && chips.length > 0 && <Text style={[styles.chipsLabel, { color: c.muted }]}>Często:</Text>}
+          {chips.map((s) => (
+            <Pressable
+              key={s.name}
+              onPress={() => addSuggestion(s)}
+              accessibilityRole="button"
+              accessibilityLabel={`Dodaj ${s.name}${s.quantity ? `, ${s.quantity}` : ""}`}
+              style={({ pressed }) => [
+                styles.chip,
+                { backgroundColor: c.paper, borderColor: c.line, transform: [{ scale: pressed ? 0.95 : 1 }] },
+              ]}
+            >
+              <CategoryDot color={categoryInfo(s.category).color} />
+              <Text style={[styles.chipText, { color: c.ink }]}>{s.name}</Text>
+              {s.quantity && <Text style={[styles.chipText, { color: c.muted }]}>{s.quantity}</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       <View style={styles.tools}>
         <CategoryPicker
           variant="pill"
@@ -87,9 +162,9 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
             onSubmitEditing={submit}
             submitBehavior="submit"
             returnKeyType="done"
-            placeholder="Co kupić?"
+            placeholder="np. 2 kg jabłek"
             placeholderTextColor={c.muted}
-            maxLength={120}
+            maxLength={600}
             accessibilityLabel="Co kupić?"
             style={[field, styles.nameWithCamera]}
           />
@@ -121,7 +196,7 @@ export function AddItemForm({ colors: c, onAdd, onScan }: AddItemFormProps) {
           value={quantity}
           onChangeText={setQuantity}
           onSubmitEditing={submit}
-          placeholder="ile?"
+          placeholder={single?.quantity ?? "ile?"}
           placeholderTextColor={c.muted}
           maxLength={40}
           accessibilityLabel="Ilość"
@@ -161,6 +236,20 @@ function BarcodeGlyph({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: "row", alignItems: "center", gap: 6, paddingBottom: 2 },
+  chipsLabel: { fontSize: 13, fontWeight: "500" },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
+  chipText: { fontSize: 14, fontWeight: "500" },
+  preview: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, justifyContent: "center" },
+  previewText: { fontSize: 14, fontWeight: "600" },
   flex: { flex: 1, minWidth: 0 },
   wrap: { gap: 8 },
   tools: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

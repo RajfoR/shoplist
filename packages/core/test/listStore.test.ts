@@ -256,6 +256,17 @@ describe("ListStore — edycja i usuwanie", () => {
     expect(store.getState().list!.name).toBe("Biedronka");
   });
 
+  test("podpowiedzi: wczytane przy starcie, a dodany produkt od razu w nich jest", async () => {
+    const { store, api } = await started();
+    await flush();
+    expect(api.getSuggestions).toHaveBeenCalled();
+    await store.addItem("Kefir", "2", "nabial");
+    expect(store.getState().suggestions[0]).toEqual({ name: "Kefir", category: "nabial", quantity: "2", uses: 1 });
+    await store.addItem("kefir ", null, "nabial");
+    expect(store.getState().suggestions.filter((s) => s.name.toLowerCase().trim() === "kefir")).toHaveLength(1);
+    expect(store.getState().suggestions[0]?.uses).toBe(2);
+  });
+
   test("resetShareToken: nowy link trafia do stanu listy", async () => {
     const { store, api } = await started();
     api.resetShareToken.mockResolvedValue({ share_token: "nowy-token" });

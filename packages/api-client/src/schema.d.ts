@@ -203,6 +203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lists/{list_id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description Najczęściej kupowane na tej liście (najpierw liczba dodań, potem świeżość).
+         */
+        get: operations["suggestions_lists__list_id__suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/clear-checked": {
         parameters: {
             query?: never;
@@ -518,6 +538,23 @@ export interface components {
         ShareTokenOut: {
             /** Share Token */
             share_token: string;
+        };
+        /**
+         * SuggestionOut
+         * @description Produkt z historii listy: podpowiedź przy dodawaniu.
+         */
+        SuggestionOut: {
+            /** Name */
+            name: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "owoce_warzywa" | "pieczywo" | "nabial" | "mieso_ryby" | "spizarnia" | "mrozonki" | "napoje" | "slodycze" | "chemia" | "inne";
+            /** Quantity */
+            quantity: string | null;
+            /** Uses */
+            uses: number;
         };
         /** TokenOut */
         TokenOut: {
@@ -991,6 +1028,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_lists__list_id__suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"][];
                 };
             };
             /** @description Validation Error */

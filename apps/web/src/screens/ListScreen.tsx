@@ -69,6 +69,7 @@ export function ListScreen({ listId }: { listId: string }) {
       onDeleteList={() => void list.deleteList()}
       onRemoveMember={(id) => void list.removeMember(id)}
       onResetShareLink={() => void list.resetShareToken()}
+      suggestions={list.suggestions}
       photoUrl={list.photoUrl}
       onPhoto={(id, file) => void list.setPhoto(id, file)}
       uploading={list.uploading}

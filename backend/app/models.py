@@ -110,3 +110,25 @@ class Photo(Base):
     )
     data: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = created_col()
+
+
+class ItemHistory(Base):
+    """Co ta lista już kiedyś kupowała: źródło podpowiedzi „Często kupujesz”.
+
+    Jeden wiersz na nazwę produktu w liście. Dodanie produktu zwiększa `uses`,
+    a usunięcie czy „Wyczyść kupione” historii nie rusza (o to chodzi: pamiętamy
+    produkty, których na liście już nie ma).
+    """
+
+    __tablename__ = "item_history"
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lists.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Klucz porównania: małe litery, bez spacji na brzegach („Mleko ” = „mleko”).
+    name_key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(20))
+    quantity: Mapped[str | None] = mapped_column(String(40))
+    uses: Mapped[int] = mapped_column(default=1)
+    last_used: Mapped[datetime] = created_col()

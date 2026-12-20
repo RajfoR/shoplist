@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -10,7 +11,7 @@ from sqlalchemy.orm import aliased
 from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
 from app.db import get_session
-from app.models import Item, ListMember, ShoppingList, User, utcnow
+from app.models import Item, ItemHistory, ListMember, ShoppingList, User, utcnow
 from app.ratelimit import ADD_ITEM_LIMIT, limiter, user_or_ip
 from app.realtime import manager
 from app.routers.ws import CLOSE_NOT_FOUND
@@ -25,10 +26,14 @@ from app.schemas import (
     ListSummary,
     ListUpdate,
     ShareTokenOut,
+    SuggestionOut,
     UserOut,
 )
 
 router = APIRouter(tags=["lists"])
+
+# Ile podpowiedzi oddajemy: wystarczy na chipy i autouzupełnianie, a odpowiedź jest mała.
+SUGGESTIONS_LIMIT = 40
 
 
 async def build_detail(session: AsyncSession, shopping_list: ShoppingList) -> ListDetail:
@@ -248,6 +253,7 @@ async def add_item(
     try:
         await session.flush()  # konflikt PK wychodzi tutaj, nie dopiero przy commicie
         await touch_list(session, list_id)
+        await remember_item(session, item)
         await session.commit()
     except IntegrityError:
         await session.rollback()
@@ -255,6 +261,50 @@ async def add_item(
     out = ItemOut.model_validate(item)
     await manager.publish(list_id, "item.created", out, user.id)
     return out
+
+
+async def remember_item(session: AsyncSession, item: Item) -> None:
+    """Zapisuje produkt w historii listy (UPSERT: nowy wiersz albo uses + 1)."""
+    stmt = pg_insert(ItemHistory).values(
+        list_id=item.list_id,
+        name_key=item.name.strip().lower(),
+        name=item.name,
+        category=item.category,
+        quantity=item.quantity,
+        uses=1,
+        last_used=utcnow(),
+    )
+    # ON CONFLICT … DO UPDATE: jedno zapytanie, bez wyścigu „sprawdź, potem wstaw”.
+    # Nazwa, kategoria i ilość biorą się z ostatniego dodania (tak, jak użytkownik pisze teraz).
+    await session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[ItemHistory.list_id, ItemHistory.name_key],
+            set_={
+                "name": stmt.excluded.name,
+                "category": stmt.excluded.category,
+                "quantity": stmt.excluded.quantity,
+                "uses": ItemHistory.uses + 1,
+                "last_used": stmt.excluded.last_used,
+            },
+        )
+    )
+
+
+@router.get("/lists/{list_id}/suggestions", response_model=list[SuggestionOut])
+async def suggestions(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[ItemHistory]:
+    """Najczęściej kupowane na tej liście (najpierw liczba dodań, potem świeżość)."""
+    await get_list_for_member(session, list_id, user.id)
+    rows = await session.scalars(
+        select(ItemHistory)
+        .where(ItemHistory.list_id == list_id)
+        .order_by(ItemHistory.uses.desc(), ItemHistory.last_used.desc())
+        .limit(SUGGESTIONS_LIMIT)
+    )
+    return list(rows)
 
 
 @router.post("/lists/{list_id}/clear-checked", response_model=ClearedOut)

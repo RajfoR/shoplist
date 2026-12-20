@@ -1,7 +1,7 @@
 import type { Category, Item, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
 import { CategoryDot } from "./CategoryDot";
 import { EmptyArt } from "./EmptyArt";
-import { groupByCategory, useUndoableDelete, type ConnectionStatus, type Notice } from "@shoplist/core";
+import { groupByCategory, useUndoableDelete, type ConnectionStatus, type Notice, type Suggestion } from "@shoplist/core";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
@@ -45,6 +45,8 @@ export interface ListViewProps {
   initialShareOpen?: boolean;
   /** Dla Storybooka: arkusz osób otwarty od razu. */
   initialMembersOpen?: boolean;
+  /** Historia listy do podpowiedzi przy dodawaniu. */
+  suggestions?: Suggestion[];
   /** Właściciel generuje nowy link zaproszenia (stary przestaje działać). */
   onResetShareLink?: () => void;
   /** Właściciel odbiera komuś dostęp. */
@@ -68,6 +70,8 @@ export function ListView(props: ListViewProps) {
   // Do kupienia na górze, pogrupowane według alejek w sklepie. Kupione zjeżdżają niżej.
   const toBuy = groupByCategory(items.filter((i) => !i.checked));
   const inCart = items.filter((i) => i.checked);
+  // Tego, co już czeka na liście, nie podpowiadamy w „Często kupujesz”.
+  const toBuyNames = items.filter((i) => !i.checked).map((i) => i.name);
   const isOwner = list.owner_id === currentUserId;
   // „Kto dodał” ma sens tylko na wspólnej liście, i tylko przy produktach innych osób:
   // własne kółko przy każdym produkcie byłoby szumem.
@@ -193,7 +197,12 @@ export function ListView(props: ListViewProps) {
           </div>
         )}
         {/* Bez photoUrl zdjęcia są wyłączone (np. w części stories), więc nie ma też aparatu. */}
-        <AddItemForm onAdd={props.onAdd} allowPhoto={Boolean(props.photoUrl)} />
+        <AddItemForm
+          onAdd={props.onAdd}
+          allowPhoto={Boolean(props.photoUrl)}
+          suggestions={props.suggestions}
+          onList={toBuyNames}
+        />
       </div>
 
       <LiveToasts notices={notices} onDismiss={onDismissNotice} />

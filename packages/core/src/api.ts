@@ -9,6 +9,8 @@ import type {
   TokenOut,
 } from "@shoplist/api-client";
 
+import type { Suggestion } from "./smartAdd";
+
 /** Serwer odpowiedział statusem błędu (4xx/5xx). */
 export class ApiError extends Error {
   constructor(
@@ -96,6 +98,7 @@ export function createApi(opts: ApiOptions) {
     renameList: (listId: string, name: string) =>
       request<ShoppingList>("PATCH", `/lists/${id(listId)}`, { name }),
     deleteList: (listId: string) => request<void>("DELETE", `/lists/${id(listId)}`),
+    getSuggestions: (listId: string) => request<Suggestion[]>("GET", `/lists/${id(listId)}/suggestions`),
     resetShareToken: (listId: string) =>
       request<{ share_token: string }>("POST", `/lists/${id(listId)}/share-token`),
     removeMember: (listId: string, userId: string) =>
