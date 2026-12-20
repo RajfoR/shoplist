@@ -256,6 +256,19 @@ describe("ListStore — edycja i usuwanie", () => {
     expect(store.getState().list!.name).toBe("Biedronka");
   });
 
+  test("resetShareToken: nowy link trafia do stanu listy", async () => {
+    const { store, api } = await started();
+    api.resetShareToken.mockResolvedValue({ share_token: "nowy-token" });
+    await expect(store.resetShareToken()).resolves.toBe(true);
+    expect(store.getState().list!.share_token).toBe("nowy-token");
+  });
+
+  test("list.share_token z WebSocketa podmienia link u innych", async () => {
+    const { store, socket } = await started();
+    socket.current.onEvent(event("list.share_token", { share_token: "od-ani" }, ME));
+    expect(store.getState().list!.share_token).toBe("od-ani");
+  });
+
   test("removeMember: osoba znika od razu, błąd serwera ją przywraca", async () => {
     const { store, api } = await started();
     const ania = { id: "user-other", display_name: "Ania", is_guest: true };

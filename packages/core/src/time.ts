@@ -15,3 +15,15 @@ export function relativeTime(iso: string, now: Date = new Date()): string {
   if (days === 1) return "wczoraj";
   return `${days} dni temu`;
 }
+
+/**
+ * Polska odmiana po liczbie: 1 osoba, 2–4 osoby, 5–21 osób, 22 osoby, 112 osób.
+ * Reguła: 1 → one; końcówka 2–4 (ale nie 12–14) → few; reszta → many.
+ */
+export function plural(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return few;
+  return many;
+}

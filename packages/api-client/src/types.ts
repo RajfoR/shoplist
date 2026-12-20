@@ -7,6 +7,8 @@ export type User = S["UserOut"];
 export type Me = S["MeOut"];
 export type Item = S["ItemOut"];
 export type ShoppingList = S["ListOut"];
+/** Lista na ekranie „Twoje listy”: z licznikami produktów i osób. */
+export type ListSummary = S["ListSummary"];
 export type ListDetail = S["ListDetail"];
 export type TokenOut = S["TokenOut"];
 export type ItemCreate = S["ItemCreate"];

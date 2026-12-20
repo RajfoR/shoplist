@@ -1,6 +1,7 @@
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { relativeTime, useAuth, useLists } from "@shoplist/core";
+import type { ListSummary } from "@shoplist/api-client";
+import { plural, relativeTime, useAuth, useLists } from "@shoplist/core";
 import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -177,7 +178,7 @@ export function ListsScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate("List", { listId: item.id, name: item.name })}
             accessibilityRole="button"
-            accessibilityLabel={`${item.name}, zmieniona ${relativeTime(item.updated_at)}`}
+            accessibilityLabel={`${item.name}, ${listMeta(item)}`}
             style={({ pressed }) => [
               styles.row,
               { backgroundColor: c.paper, borderColor: c.line, transform: [{ scale: pressed ? 0.98 : 1 }] },
@@ -193,7 +194,19 @@ export function ListsScreen({ navigation }: Props) {
               <Text style={[styles.rowName, { color: c.ink }]} numberOfLines={1}>
                 {item.name}
               </Text>
-              <Text style={[styles.rowMeta, { color: c.muted }]}>zmieniona {relativeTime(item.updated_at)}</Text>
+              <Text style={[styles.rowMeta, { color: c.muted }]} numberOfLines={1}>
+                {listMeta(item)}
+              </Text>
+              {item.item_count > 0 && (
+                <View style={[styles.progress, { backgroundColor: c.grid }]}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { backgroundColor: c.accent, width: `${(item.checked_count / item.item_count) * 100}%` },
+                    ]}
+                  />
+                </View>
+              )}
             </View>
             <Text style={[styles.chevron, { color: c.muted }]}>›</Text>
           </Pressable>
@@ -202,6 +215,14 @@ export function ListsScreen({ navigation }: Props) {
       <AccountSheet visible={accountOpen} onClose={() => setAccountOpen(false)} />
     </>
   );
+}
+
+/** „2/5 kupione · 3 osoby · 5 min temu” (jak na webie). */
+function listMeta(list: ListSummary): string {
+  const parts = [list.item_count === 0 ? "pusta" : `${list.checked_count}/${list.item_count} kupione`];
+  if (list.member_count > 1) parts.push(`${list.member_count} ${plural(list.member_count, "osoba", "osoby", "osób")}`);
+  parts.push(relativeTime(list.updated_at));
+  return parts.join(" · ");
 }
 
 const styles = StyleSheet.create({
@@ -256,6 +277,8 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   rowName: { fontSize: 18, fontWeight: "600" },
   rowMeta: { fontSize: 13 },
+  progress: { height: 4, borderRadius: 2, overflow: "hidden", marginTop: 4 },
+  progressFill: { height: "100%", borderRadius: 2 },
   chevron: { fontSize: 26, marginLeft: 12 },
   empty: { paddingVertical: 32, gap: 8 },
   emptyCard: { alignItems: "center", gap: 4, paddingVertical: 28, paddingHorizontal: 20, borderRadius: 18 },

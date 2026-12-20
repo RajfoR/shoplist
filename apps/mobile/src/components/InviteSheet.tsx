@@ -1,4 +1,4 @@
-import { Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,11 +8,13 @@ export interface InviteSheetProps {
   visible: boolean;
   listName: string;
   url: string;
+  /** Tylko dla właściciela: nowy link, stary przestaje działać. */
+  onResetLink?: () => void;
   onClose: () => void;
 }
 
 /** Arkusz zaproszenia: kod QR z linkiem do listy i przycisk udostępniania. */
-export function InviteSheet({ visible, listName, url, onClose }: InviteSheetProps) {
+export function InviteSheet({ visible, listName, url, onResetLink, onClose }: InviteSheetProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
 
@@ -50,6 +52,20 @@ export function InviteSheet({ visible, listName, url, onClose }: InviteSheetProp
           >
             <Text style={[styles.buttonText, { color: c.accentInk }]}>Udostępnij link</Text>
           </Pressable>
+          {onResetLink && (
+            <Pressable
+              onPress={() =>
+                Alert.alert("Nowy link zaproszenia?", "Stary link i kod QR przestaną działać. Osoby, które już są na liście, zostają.", [
+                  { text: "Anuluj", style: "cancel" },
+                  { text: "Utwórz nowy link", style: "destructive", onPress: onResetLink },
+                ])
+              }
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.close, { color: c.muted }]}>Wygeneruj nowy link</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
             <Text style={[styles.close, { color: c.muted }]}>Zamknij</Text>
           </Pressable>

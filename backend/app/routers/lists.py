@@ -2,9 +2,10 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.access import get_list_for_member, is_member, not_found
 from app.auth import current_user
@@ -21,7 +22,9 @@ from app.schemas import (
     ListCreate,
     ListDetail,
     ListOut,
+    ListSummary,
     ListUpdate,
+    ShareTokenOut,
     UserOut,
 )
 
@@ -52,17 +55,49 @@ async def touch_list(session: AsyncSession, list_id: uuid.UUID) -> None:
     )
 
 
-@router.get("/lists", response_model=list[ListOut])
+@router.get("/lists", response_model=list[ListSummary])
 async def my_lists(
     user: User = Depends(current_user), session: AsyncSession = Depends(get_session)
-) -> list[ShoppingList]:
-    result = await session.scalars(
-        select(ShoppingList)
+) -> list[ListSummary]:
+    # Liczniki liczy baza w podzapytaniach skorelowanych: jedno zapytanie zamiast N+1.
+    # correlate(ShoppingList): podzapytanie odnosi się do listy z zapytania głównego.
+    members = aliased(ListMember)
+    item_count = (
+        select(func.count())
+        .select_from(Item)
+        .where(Item.list_id == ShoppingList.id)
+        .correlate(ShoppingList)
+        .scalar_subquery()
+    )
+    checked_count = (
+        select(func.count())
+        .select_from(Item)
+        .where(Item.list_id == ShoppingList.id, Item.checked.is_(True))
+        .correlate(ShoppingList)
+        .scalar_subquery()
+    )
+    member_count = (
+        select(func.count())
+        .select_from(members)
+        .where(members.list_id == ShoppingList.id)
+        .correlate(ShoppingList)
+        .scalar_subquery()
+    )
+    rows = await session.execute(
+        select(ShoppingList, item_count, checked_count, member_count)
         .join(ListMember, ListMember.list_id == ShoppingList.id)
         .where(ListMember.user_id == user.id)
         .order_by(ShoppingList.updated_at.desc())
     )
-    return list(result)
+    return [
+        ListSummary(
+            **ListOut.model_validate(sl).model_dump(),
+            item_count=items,
+            checked_count=checked,
+            member_count=n_members,
+        )
+        for sl, items, checked, n_members in rows
+    ]
 
 
 @router.post("/lists", response_model=ListDetail, status_code=status.HTTP_201_CREATED)
@@ -140,6 +175,27 @@ async def delete_list(
     await session.commit()
     await manager.publish(list_id, "list.deleted", {"id": str(list_id)}, user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/lists/{list_id}/share-token", response_model=ShareTokenOut)
+async def reset_share_token(
+    list_id: uuid.UUID,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ShareTokenOut:
+    """Właściciel unieważnia stary link/kod QR i dostaje nowy.
+
+    Osoby, które już są na liście, zostają. Stary link od tej chwili daje 404,
+    więc np. usunięta osoba nie wróci przez link, który miała wcześniej.
+    """
+    shopping_list = await get_list_for_member(session, list_id, user.id)
+    if shopping_list.owner_id != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the owner can reset the invite link")
+    shopping_list.share_token = secrets.token_urlsafe(16)
+    await session.commit()
+    out = ShareTokenOut(share_token=shopping_list.share_token)
+    await manager.publish(list_id, "list.share_token", out, user.id)
+    return out
 
 
 @router.delete("/lists/{list_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)

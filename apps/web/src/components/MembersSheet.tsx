@@ -25,12 +25,12 @@ export function MembersSheet({
   onClose,
 }: MembersSheetProps) {
   const [confirming, setConfirming] = useState<string | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { people, known } = presenceRoster(members, online);
   const canRemove = currentUserId === ownerId && onRemove !== undefined;
 
   useEffect(() => {
-    closeRef.current?.focus();
+    dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -46,6 +46,8 @@ export function MembersSheet({
   return (
     <div className="overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="share"
         role="dialog"
         aria-modal="true"
@@ -55,7 +57,6 @@ export function MembersSheet({
         <div className="share__head">
           <h2 id="members-title">Osoby na liście</h2>
           <button
-            ref={closeRef}
             type="button"
             className="icon-button"
             onClick={onClose}

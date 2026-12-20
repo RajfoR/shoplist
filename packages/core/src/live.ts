@@ -95,6 +95,8 @@ export function describeEvent(event: ListEvent, list: ListDetail, me: string): O
       const count = event.data.ids.length;
       return count > 0 ? notice(`czyści koszyk (${count})`) : null;
     }
+    case "list.share_token":
+      return notice("tworzy nowy link zaproszenia (stary już nie działa)");
     case "list.updated":
       return event.data.name !== list.name ? notice(`zmienia nazwę listy na „${event.data.name}”`) : null;
     default:

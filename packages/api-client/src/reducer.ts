@@ -29,6 +29,8 @@ export function applyEvent(state: ListDetail, event: ListEvent): ListDetail | nu
     }
     case "list.updated":
       return { ...state, ...event.data };
+    case "list.share_token":
+      return { ...state, share_token: event.data.share_token };
     case "list.deleted":
       return null;
     case "member.joined":

@@ -47,3 +47,10 @@ test("arkusz zapisu konta wysyła login i hasło", async () => {
   await user.click(screen.getByRole("button", { name: "Zapisz konto" }));
   expect(onSave).toHaveBeenCalledWith("rafal", "haslo-12345");
 });
+
+test("karta listy pokazuje postęp i liczbę osób", () => {
+  renderLists();
+  expect(screen.getByText(/3\/7 kupione · 3 osoby/)).toBeTruthy();
+  expect(screen.getByText(/12\/12 kupione · 5 osób/)).toBeTruthy();
+  expect(screen.getByText(/^pusta · /)).toBeTruthy();
+});

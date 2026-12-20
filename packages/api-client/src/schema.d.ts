@@ -143,6 +143,29 @@ export interface paths {
         patch: operations["rename_list_lists__list_id__patch"];
         trace?: never;
     };
+    "/lists/{list_id}/share-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Share Token
+         * @description Właściciel unieważnia stary link/kod QR i dostaje nowy.
+         *
+         *     Osoby, które już są na liście, zostają. Stary link od tej chwili daje 404,
+         *     więc np. usunięta osoba nie wróci przez link, który miała wcześniej.
+         */
+        post: operations["reset_share_token_lists__list_id__share_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lists/{list_id}/members/{member_id}": {
         parameters: {
             query?: never;
@@ -418,6 +441,40 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ListSummary
+         * @description Lista na ekranie „Twoje listy”: z licznikami, żeby było widać postęp bez wchodzenia.
+         */
+        ListSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Item Count */
+            item_count: number;
+            /** Checked Count */
+            checked_count: number;
+            /** Member Count */
+            member_count: number;
+        };
         /** ListUpdate */
         ListUpdate: {
             /** Name */
@@ -456,6 +513,11 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
+        };
+        /** ShareTokenOut */
+        ShareTokenOut: {
+            /** Share Token */
+            share_token: string;
         };
         /** TokenOut */
         TokenOut: {
@@ -680,7 +742,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOut"][];
+                    "application/json": components["schemas"]["ListSummary"][];
                 };
             };
         };
@@ -833,6 +895,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_share_token_lists__list_id__share_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareTokenOut"];
                 };
             };
             /** @description Validation Error */

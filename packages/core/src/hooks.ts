@@ -1,4 +1,4 @@
-import type { ListDetail, ShoppingList } from "@shoplist/api-client";
+import type { ListDetail, ListSummary } from "@shoplist/api-client";
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { photoUrl } from "./api";
@@ -35,7 +35,7 @@ function useAuthenticated() {
 /** Moje listy. Bez real-time (nie ma kanału per użytkownik): odświeżaj przy wejściu na ekran. */
 export function useLists() {
   const { api } = useAuthenticated();
-  const [lists, setLists] = useState<ShoppingList[]>([]);
+  const [lists, setLists] = useState<ListSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -58,7 +58,13 @@ export function useLists() {
   const createList = useCallback(
     async (name: string): Promise<ListDetail> => {
       const created = await api.createList(name.trim());
-      setLists((prev) => [created, ...prev]);
+      const summary: ListSummary = {
+        ...created,
+        item_count: created.items.length,
+        checked_count: 0,
+        member_count: created.members.length,
+      };
+      setLists((prev) => [summary, ...prev]);
       return created;
     },
     [api],
@@ -99,6 +105,7 @@ export interface UseListResult extends ListState {
   renameList: ListStore["renameList"];
   deleteList: ListStore["deleteList"];
   removeMember: ListStore["removeMember"];
+  resetShareToken: ListStore["resetShareToken"];
   clearError: ListStore["clearError"];
   dismissNotice: ListStore["dismissNotice"];
   resync: ListStore["resync"];
@@ -144,6 +151,7 @@ export function useList(listId: string): UseListResult {
     renameList: store.renameList,
     deleteList: store.deleteList,
     removeMember: store.removeMember,
+    resetShareToken: store.resetShareToken,
     clearError: store.clearError,
     dismissNotice: store.dismissNotice,
     resync: store.resync,

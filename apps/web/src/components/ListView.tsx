@@ -1,8 +1,8 @@
 import type { Category, Item, ItemUpdate, ListDetail, User } from "@shoplist/api-client";
 import { CategoryDot } from "./CategoryDot";
 import { EmptyArt } from "./EmptyArt";
-import { groupByCategory, type ConnectionStatus, type Notice } from "@shoplist/core";
-import { useState, type FormEvent } from "react";
+import { groupByCategory, useUndoableDelete, type ConnectionStatus, type Notice } from "@shoplist/core";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Link, paths } from "../lib/router";
 import { AddItemForm } from "./AddItemForm";
@@ -10,6 +10,7 @@ import { ConnectionBadge } from "./ConnectionBadge";
 import { BackIcon, ShareIcon } from "./Icons";
 import { ItemRow } from "./ItemRow";
 import { LiveToasts } from "./LiveToasts";
+import { ListMenu } from "./ListMenu";
 import { Members } from "./Members";
 import { MembersSheet } from "./MembersSheet";
 import { ShareSheet } from "./ShareSheet";
@@ -44,6 +45,8 @@ export interface ListViewProps {
   initialShareOpen?: boolean;
   /** Dla Storybooka: arkusz osób otwarty od razu. */
   initialMembersOpen?: boolean;
+  /** Właściciel generuje nowy link zaproszenia (stary przestaje działać). */
+  onResetShareLink?: () => void;
   /** Właściciel odbiera komuś dostęp. */
   onRemoveMember?: (userId: string) => void;
 }
@@ -57,10 +60,14 @@ export function ListView(props: ListViewProps) {
   const { online = [], notices = [], onDismissNotice = noop } = props;
   const [shareOpen, setShareOpen] = useState(props.initialShareOpen ?? false);
   const [membersOpen, setMembersOpen] = useState(props.initialMembersOpen ?? false);
+  const [renaming, setRenaming] = useState(false);
+  // Usunięty produkt znika od razu, ale do serwera idzie dopiero po czasie na „Cofnij”.
+  const undo = useUndoableDelete<Item>((item) => props.onDelete(item.id));
+  const items = undo.pending ? list.items.filter((i) => i.id !== undo.pending?.id) : list.items;
 
   // Do kupienia na górze, pogrupowane według alejek w sklepie. Kupione zjeżdżają niżej.
-  const toBuy = groupByCategory(list.items.filter((i) => !i.checked));
-  const inCart = list.items.filter((i) => i.checked);
+  const toBuy = groupByCategory(items.filter((i) => !i.checked));
+  const inCart = items.filter((i) => i.checked);
   const isOwner = list.owner_id === currentUserId;
   // „Kto dodał” ma sens tylko na wspólnej liście, i tylko przy produktach innych osób:
   // własne kółko przy każdym produkcie byłoby szumem.
@@ -72,7 +79,7 @@ export function ListView(props: ListViewProps) {
       item={item}
       onToggle={props.onToggle}
       onUpdate={props.onUpdate}
-      onDelete={props.onDelete}
+      onDelete={() => undo.remove(item)}
       author={
         showAuthors && item.created_by && item.created_by !== currentUserId ? members.get(item.created_by) : undefined
       }
@@ -97,13 +104,22 @@ export function ListView(props: ListViewProps) {
           <BackIcon />
           Twoje listy
         </Link>
-        <button type="button" className="button button--secondary button--small" onClick={() => setShareOpen(true)}>
-          <ShareIcon />
-          Zaproś
-        </button>
+        <div className="topbar__actions">
+          <button type="button" className="button button--secondary button--small" onClick={() => setShareOpen(true)}>
+            <ShareIcon />
+            Zaproś
+          </button>
+          <ListMenu
+            isOwner={isOwner}
+            onRename={() => setRenaming(true)}
+            onDeleteList={() => {
+              if (window.confirm(`Usunąć listę „${list.name}” u wszystkich osób?`)) props.onDeleteList();
+            }}
+          />
+        </div>
       </header>
 
-      <ListTitle name={list.name} onRename={props.onRename} />
+      <ListTitle name={list.name} onRename={props.onRename} editing={renaming} onEditingChange={setRenaming} />
 
       <div className="list-meta">
         <ConnectionBadge status={connection} />
@@ -115,10 +131,10 @@ export function ListView(props: ListViewProps) {
         />
       </div>
 
-      {list.items.length > 0 && <Progress done={inCart.length} total={list.items.length} />}
+      {items.length > 0 && <Progress done={inCart.length} total={items.length} />}
 
       <section className="sheet" aria-label="Produkty">
-        {list.items.length === 0 ? (
+        {items.length === 0 ? (
           <div className="sheet__empty sheet__empty--big">
             <EmptyArt kind="empty" />
             <p>
@@ -166,20 +182,16 @@ export function ListView(props: ListViewProps) {
         )}
       </section>
 
-      {isOwner && (
-        <button
-          type="button"
-          className="text-button delete-list"
-          onClick={() => {
-            if (window.confirm(`Usunąć listę „${list.name}” u wszystkich osób?`)) props.onDeleteList();
-          }}
-        >
-          Usuń listę
-        </button>
-      )}
-
       <div className="dock">
         {error && <Toast message={error} onDismiss={() => onDismissError?.()} />}
+        {undo.pending && (
+          <div className="toast" role="status">
+            <span className="toast__text">Usunięto: {undo.pending.name}</span>
+            <button type="button" className="text-button toast__action" onClick={undo.undo}>
+              Cofnij
+            </button>
+          </div>
+        )}
         {/* Bez photoUrl zdjęcia są wyłączone (np. w części stories), więc nie ma też aparatu. */}
         <AddItemForm onAdd={props.onAdd} allowPhoto={Boolean(props.photoUrl)} />
       </div>
@@ -196,14 +208,31 @@ export function ListView(props: ListViewProps) {
           onClose={() => setMembersOpen(false)}
         />
       )}
-      {shareOpen && <ShareSheet listName={list.name} url={shareUrl} onClose={() => setShareOpen(false)} />}
+      {shareOpen && (
+        <ShareSheet
+          listName={list.name}
+          url={shareUrl}
+          onResetLink={isOwner ? props.onResetShareLink : undefined}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
     </main>
   );
 }
 
-function ListTitle({ name, onRename }: { name: string; onRename: (name: string) => void }) {
-  const [editing, setEditing] = useState(false);
+interface ListTitleProps {
+  name: string;
+  onRename: (name: string) => void;
+  /** Sterowane z zewnątrz, bo edycję uruchamia też menu „⋯”. */
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}
+
+function ListTitle({ name, onRename, editing, onEditingChange: setEditing }: ListTitleProps) {
   const [draft, setDraft] = useState(name);
+  useEffect(() => {
+    if (editing) setDraft(name);
+  }, [editing, name]);
 
   if (!editing) {
     return (
@@ -211,10 +240,7 @@ function ListTitle({ name, onRename }: { name: string; onRename: (name: string) 
         <button
           type="button"
           className="title-button"
-          onClick={() => {
-            setDraft(name);
-            setEditing(true);
-          }}
+          onClick={() => setEditing(true)}
           aria-label={`Zmień nazwę listy: ${name}`}
         >
           {name}

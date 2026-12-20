@@ -3,6 +3,7 @@ import type {
   ItemCreate,
   ItemUpdate,
   ListDetail,
+  ListSummary,
   Me,
   ShoppingList,
   TokenOut,
@@ -89,12 +90,14 @@ export function createApi(opts: ApiOptions) {
     upgradeAccount: (username: string, password: string) =>
       request<TokenOut>("POST", "/auth/upgrade", { username, password }),
     me: () => request<Me>("GET", "/me"),
-    getLists: () => request<ShoppingList[]>("GET", "/lists"),
+    getLists: () => request<ListSummary[]>("GET", "/lists"),
     createList: (name: string) => request<ListDetail>("POST", "/lists", { name }),
     getList: (listId: string) => request<ListDetail>("GET", `/lists/${id(listId)}`),
     renameList: (listId: string, name: string) =>
       request<ShoppingList>("PATCH", `/lists/${id(listId)}`, { name }),
     deleteList: (listId: string) => request<void>("DELETE", `/lists/${id(listId)}`),
+    resetShareToken: (listId: string) =>
+      request<{ share_token: string }>("POST", `/lists/${id(listId)}/share-token`),
     removeMember: (listId: string, userId: string) =>
       request<void>("DELETE", `/lists/${id(listId)}/members/${id(userId)}`),
     joinList: (share_token: string) => request<ListDetail>("POST", "/lists/join", { share_token }),

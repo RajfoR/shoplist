@@ -164,3 +164,14 @@ Osoba z linkiem zaproszenia może dołączyć ponownie (link działa dla każdeg
 do końca transakcji, więc `version` rośnie o 1 przy każdej zmianie i nigdy się nie powtarza.
 Przy tym samym polu wygrywa ostatni zapis; pola pominięte w PATCH zostają bez zmian.
 
+## Liczniki na liście list
+
+`GET /lists` zwraca `ListSummary`: pola `ListOut` oraz `item_count`, `checked_count`, `member_count`
+(liczone w bazie jednym zapytaniem).
+
+## Nowy link zaproszenia
+
+`POST /lists/{list_id}/share-token` → `{share_token}`. Tylko właściciel (`403` dla innych).
+Stary link i kod QR od razu przestają działać (`/lists/join` → `404`), członkowie zostają.
+Serwer wysyła `list.share_token` z `{share_token}`, żeby u wszystkich arkusz „Zaproś” pokazywał nowy link.
+

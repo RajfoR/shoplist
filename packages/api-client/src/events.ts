@@ -14,6 +14,8 @@ export type ListEvent =
   | Envelope<"item.updated", Item>
   | Envelope<"item.deleted", { id: string }>
   | Envelope<"list.updated", ShoppingList>
+  // Właściciel wygenerował nowy link zaproszenia; stary przestał działać.
+  | Envelope<"list.share_token", { share_token: string }>
   | Envelope<"list.deleted", { id: string }>
   | Envelope<"member.joined", User>
   // Właściciel odebrał tej osobie dostęp (serwer zaraz zamknie jej połączenie kodem 4404).

@@ -1,8 +1,9 @@
 import { useHeaderHeight } from "@react-navigation/elements";
 import { File } from "expo-file-system";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { groupByCategory, useAuth, useList, type ConnectionStatus } from "@shoplist/core";
-import { useEffect, useLayoutEffect, useState } from "react";
+import type { Item } from "@shoplist/api-client";
+import { groupByCategory, useAuth, useList, useUndoableDelete, type ConnectionStatus } from "@shoplist/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -59,6 +60,7 @@ export function ListScreen({ route, navigation }: Props) {
     deleteItem,
     deleteList,
     removeMember,
+    resetShareToken,
     setPhoto,
     removePhoto,
     clearChecked,
@@ -68,23 +70,45 @@ export function ListScreen({ route, navigation }: Props) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Usunięty produkt znika od razu, a do serwera idzie po czasie na „Cofnij” (jak na webie).
+  const undo = useUndoableDelete<Item>((item) => void deleteItem(item.id));
 
   // Nagłówek: tytuł nadąża za zmianą nazwy (także zrobioną przez kogoś innego),
   // a po prawej przycisk zaproszenia, gdy lista jest już wczytana.
   const listName = list?.name;
   const loaded = list !== null;
+  const confirmDeleteRef = useRef<() => void>(() => undefined);
+  const canDelete = list !== null && user !== null && list.owner_id === user.id;
   useLayoutEffect(() => {
     navigation.setOptions({
       ...(listName ? { title: listName } : {}),
       headerRight: loaded
         ? () => (
-            <Pressable onPress={() => setInviteOpen(true)} hitSlop={10} accessibilityRole="button">
-              <Text style={[styles.headerButton, { color: c.ink }]}>Zaproś</Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable onPress={() => setInviteOpen(true)} hitSlop={10} accessibilityRole="button">
+                <Text style={[styles.headerButton, { color: c.ink }]}>Zaproś</Text>
+              </Pressable>
+              {/* Menu „⋯”: usuwanie listy schowane, żeby nie trafić w nie przypadkiem. */}
+              {canDelete && (
+                <Pressable
+                  onPress={() =>
+                    Alert.alert(listName ?? "Lista", undefined, [
+                      { text: "Usuń listę", style: "destructive", onPress: () => confirmDeleteRef.current() },
+                      { text: "Anuluj", style: "cancel" },
+                    ])
+                  }
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Więcej opcji listy"
+                >
+                  <Text style={[styles.headerMore, { color: c.ink }]}>⋯</Text>
+                </Pressable>
+              )}
+            </View>
           )
         : undefined,
     });
-  }, [navigation, listName, loaded, c.ink]);
+  }, [navigation, listName, loaded, canDelete, c.ink]);
 
   // Gdy klawiatura jest otwarta, zasłania pasek nawigacji systemu, więc dolny margines
   // na ten pasek (insets.bottom) robiłby pustą dziurę między polem a klawiaturą.
@@ -139,8 +163,9 @@ export function ListScreen({ route, navigation }: Props) {
 
   // Do kupienia na górze, pogrupowane według alejek w sklepie (kolejność z core).
   // Kupione zjeżdżają niżej do jednej sekcji „W koszyku”.
-  const toBuy = groupByCategory(list.items.filter((i) => !i.checked));
-  const inCart = list.items.filter((i) => i.checked);
+  const items = undo.pending ? list.items.filter((i) => i.id !== undo.pending?.id) : list.items;
+  const toBuy = groupByCategory(items.filter((i) => !i.checked));
+  const inCart = items.filter((i) => i.checked);
   const sections = [
     ...toBuy.map(({ category, items }) => ({
       key: category.id,
@@ -164,7 +189,7 @@ export function ListScreen({ route, navigation }: Props) {
       { text: "Wyczyść", style: "destructive", onPress: () => void clearChecked() },
     ]);
   };
-  const confirmDelete = () =>
+  confirmDeleteRef.current = () =>
     Alert.alert("Usunąć listę?", `„${list.name}” zniknie u wszystkich osób.`, [
       { text: "Anuluj", style: "cancel" },
       { text: "Usuń", style: "destructive", onPress: () => void deleteList() },
@@ -230,7 +255,7 @@ export function ListScreen({ route, navigation }: Props) {
               item={item}
               onToggle={(id) => void toggleItem(id)}
               onUpdate={(id, patch) => void updateItem(id, patch)}
-              onDelete={(id) => void deleteItem(id)}
+              onDelete={() => undo.remove(item)}
               author={authorOf(item.created_by)}
               photoUri={item.photo ? photoUrl(item.photo) : null}
               // React Native wysyła plik z dysku jako {uri, name, type} w FormData.
@@ -252,11 +277,6 @@ export function ListScreen({ route, navigation }: Props) {
                 Dotknij produktu, żeby go odhaczyć. Przytrzymaj, żeby edytować.
               </Text>
             )}
-            {isOwner && (
-              <Pressable onPress={confirmDelete} hitSlop={8} accessibilityRole="button">
-                <Text style={[styles.deleteList, { color: c.muted }]}>Usuń listę</Text>
-              </Pressable>
-            )}
           </View>
         }
       />
@@ -264,6 +284,16 @@ export function ListScreen({ route, navigation }: Props) {
       <View
         style={[styles.dock, { paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 12), borderColor: c.line }]}
       >
+        {undo.pending && (
+          <View style={[styles.toast, styles.undoToast, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
+            <Text style={[styles.toastText, styles.undoText, { color: c.paper }]} numberOfLines={1}>
+              Usunięto: {undo.pending.name}
+            </Text>
+            <Pressable onPress={undo.undo} hitSlop={10} accessibilityRole="button">
+              <Text style={[styles.undoAction, { color: c.live }]}>Cofnij</Text>
+            </Pressable>
+          </View>
+        )}
         {error && (
           <Pressable onPress={clearError} accessibilityRole="alert" style={[styles.toast, { backgroundColor: c.ink }]}>
             <Text style={[styles.toastText, { color: c.paper }]}>{describeError(error)}</Text>
@@ -294,6 +324,7 @@ export function ListScreen({ route, navigation }: Props) {
         visible={inviteOpen}
         listName={list.name}
         url={joinUrl(list.share_token)}
+        onResetLink={isOwner ? () => void resetShareToken() : undefined}
         onClose={() => setInviteOpen(false)}
       />
       <ProductScanner
@@ -445,9 +476,13 @@ const styles = StyleSheet.create({
   emptyBody: { fontSize: 15, lineHeight: 21, textAlign: "center" },
   footer: { alignItems: "center", gap: 18, paddingTop: 20 },
   hint: { fontSize: 13, textAlign: "center", paddingHorizontal: 24 },
-  deleteList: { fontSize: 15, textDecorationLine: "underline" },
   dock: { gap: 10, paddingHorizontal: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   toast: { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 },
+  undoToast: { flexDirection: "row", alignItems: "center", gap: 12 },
+  undoText: { flex: 1 },
+  undoAction: { fontSize: 15, fontWeight: "700" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 18 },
+  headerMore: { fontSize: 22, fontWeight: "700", lineHeight: 24 },
   toastText: { fontWeight: "600" },
   addButton: {
     minHeight: 48,

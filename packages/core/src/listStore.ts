@@ -378,6 +378,18 @@ export class ListStore {
     }
   };
 
+  /** Nowy link zaproszenia (tylko właściciel). Nieoptymistyczne: link zna dopiero serwer. */
+  resetShareToken = async (): Promise<boolean> => {
+    try {
+      const { share_token } = await this.deps.api.resetShareToken(this.deps.listId);
+      this.updateList((l) => ({ ...l, share_token }));
+      return true;
+    } catch (err) {
+      this.fail(err);
+      return false;
+    }
+  };
+
   /** Nieoptymistyczne: operacja nieodwracalna, a nie-właściciel dostaje 403. */
   deleteList = async (): Promise<boolean> => {
     try {
